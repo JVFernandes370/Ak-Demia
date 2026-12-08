@@ -1,0 +1,6 @@
+{
+  "name": "ForjaFit",
+  "description": "Aplicativo de academia com login, perfil, cálculo de dias treinados, histórico de exercícios, gráficos de evolução física e área do personal trainer para montar treinos detalhados.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,407 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil do aluno ou praticante da academia com metas semanais, medidas base e identificação do personal responsável.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID do usuário."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nome completo ou apelido do aluno."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Endereço de e-mail do usuário (PII restrita ao dono)."
+        },
+        "goal": {
+          "type": "string",
+          "enum": ["hipertrofia", "emagrecimento", "resistencia", "forca", "condicionamento"],
+          "description": "Objetivo principal de treino."
+        },
+        "weeklyGoalDays": {
+          "type": "integer",
+          "description": "Meta de dias treinados por semana (1 a 7)."
+        },
+        "heightCm": {
+          "type": "number",
+          "description": "Altura em centímetros (100 a 250)."
+        },
+        "age": {
+          "type": "integer",
+          "description": "Idade em anos (12 a 100)."
+        },
+        "trainerName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Nome do Personal Trainer responsável."
+        },
+        "trainerCref": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "Registro CREF do Personal Trainer."
+        },
+        "starterSeeded": {
+          "type": "boolean",
+          "description": "Indica se a ficha inicial de treinos já foi carregada."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp de criação do perfil."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp da última atualização."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "goal",
+        "weeklyGoalDays",
+        "heightCm",
+        "age",
+        "trainerName",
+        "trainerCref",
+        "starterSeeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutPlan": {
+      "title": "WorkoutPlan",
+      "description": "Ficha de treino montada pelo Personal Trainer para o aluno seguir.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10
+        },
+        "focus": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "daySchedule": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "trainerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "coverKey": {
+          "type": "string",
+          "enum": ["upper", "lower", "back", "hero"]
+        },
+        "estimatedMinutes": {
+          "type": "integer"
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["iniciante", "intermediario", "avancado"]
+        },
+        "orderIndex": {
+          "type": "integer"
+        },
+        "exerciseCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "code",
+        "focus",
+        "daySchedule",
+        "trainerName",
+        "notes",
+        "coverKey",
+        "estimatedMinutes",
+        "difficulty",
+        "orderIndex",
+        "exerciseCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutExercise": {
+      "title": "WorkoutExercise",
+      "description": "Exercício individual pertencente a uma ficha de treino, com instruções de execução, séries, repetições e carga ideal.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workoutId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "muscleGroup": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50
+        },
+        "sets": {
+          "type": "integer"
+        },
+        "reps": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "idealWeightKg": {
+          "type": "number"
+        },
+        "restSeconds": {
+          "type": "integer"
+        },
+        "howTo": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 800
+        },
+        "postureTip": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "orderIndex": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workoutId",
+        "name",
+        "muscleGroup",
+        "sets",
+        "reps",
+        "idealWeightKg",
+        "restSeconds",
+        "howTo",
+        "postureTip",
+        "orderIndex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Registro concluído de treino no histórico do aluno, utilizado para calcular dias treinados e volume.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workoutId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workoutTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "workoutCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "totalVolumeKg": {
+          "type": "number"
+        },
+        "completedExercises": {
+          "type": "integer"
+        },
+        "totalSets": {
+          "type": "integer"
+        },
+        "exerciseSummary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "feeling": {
+          "type": "string",
+          "enum": ["otimo", "bom", "intenso", "cansado"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workoutId",
+        "workoutTitle",
+        "workoutCode",
+        "dateKey",
+        "durationMinutes",
+        "totalVolumeKg",
+        "completedExercises",
+        "totalSets",
+        "exerciseSummary",
+        "feeling",
+        "status",
+        "createdAt"
+      ]
+    },
+    "BodyMetric": {
+      "title": "BodyMetric",
+      "description": "Medição física periódica para gráficos de evolução de peso, percentual de gordura e massa muscular.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "weightKg": {
+          "type": "number"
+        },
+        "bodyFatPct": {
+          "type": "number"
+        },
+        "muscleMassKg": {
+          "type": "number"
+        },
+        "waistCm": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dateKey",
+        "weightKg",
+        "bodyFatPct",
+        "muscleMassKg",
+        "waistCm",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil privado e PII do usuário autenticado."
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": { "$ref": "#/entities/WorkoutPlan" },
+      "description": "Fichas de treino montadas pelo personal para o aluno."
+    },
+    "/users/{userId}/workouts/{workoutId}/exercises/{exerciseId}": {
+      "schema": { "$ref": "#/entities/WorkoutExercise" },
+      "description": "Exercícios detalhados com instruções de como fazer, repetições e carga ideal."
+    },
+    "/users/{userId}/workoutLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "Histórico imutável de sessões de treino concluídas para cálculo de dias treinados."
+    },
+    "/users/{userId}/bodyMetrics/{metricId}": {
+      "schema": { "$ref": "#/entities/BodyMetric" },
+      "description": "Registros de evolução física corporal para gráficos temporais."
+    }
+  }
+}
