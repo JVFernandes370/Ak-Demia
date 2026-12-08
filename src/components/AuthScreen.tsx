@@ -433,6 +433,7 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
             </svg>
             <span>Entrar com Google</span>
           </button>
+          </div>
         </div>
       </div>
     </div>

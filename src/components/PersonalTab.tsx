@@ -295,15 +295,15 @@ export function PersonalTab({
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl border border-zinc-200/90 p-5 sm:p-6">
+        <div className="bg-white rounded-3xl border border-zinc-200/90 p-5">
           <p className="text-xs font-mono text-[#D94618]">
             Treino {selectedWorkout.code} · {selectedWorkout.daySchedule} ·{' '}
             {DIFFICULTY_LABELS[selectedWorkout.difficulty]}
           </p>
-          <h1 className="font-display text-2xl font-semibold text-[#111317] mt-1">
+          <h1 className="font-display text-xl font-semibold text-[#111317] mt-1">
             {selectedWorkout.title}
           </h1>
-          <p className="text-sm text-zinc-600 mt-1">
+          <p className="text-xs text-zinc-600 mt-1">
             {selectedWorkout.focus} · Responsável: {selectedWorkout.trainerName}
           </p>
           {selectedWorkout.notes && (
@@ -404,31 +404,31 @@ export function PersonalTab({
           </div>
         )}
 
-        {/* Exercise Library Picker Modal */}
+        {/* Exercise Library Picker Bottom Sheet */}
         {showLibraryPicker && (
           <div
-            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end justify-center"
             onClick={() => setShowLibraryPicker(false)}
           >
             <div
-              className="w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-3xl p-6 max-h-[85vh] flex flex-col"
+              className="w-full max-w-[430px] bg-white rounded-t-3xl p-5 max-h-[85vh] flex flex-col pb-safe"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
+              <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4" />
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="font-display text-lg font-semibold text-[#111317]">
                     Biblioteca do Personal
                   </h3>
                   <p className="text-xs text-zinc-500">
-                    Selecione um exercício para preencher automaticamente instruções, reps e peso ideal.
+                    Toque para preencher instruções, reps e peso ideal.
                   </p>
                 </div>
                 <button
                   type="button"
                   aria-label="Fechar biblioteca"
                   onClick={() => setShowLibraryPicker(false)}
-                  className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 flex items-center justify-center cursor-pointer"
+                  className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -456,26 +456,26 @@ export function PersonalTab({
           </div>
         )}
 
-        {/* Create / Edit Exercise Modal */}
+        {/* Create / Edit Exercise Bottom Sheet */}
         {showExerciseForm && (
           <div
-            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end justify-center"
             onClick={() => setShowExerciseForm(false)}
           >
             <div
-              className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-6 max-h-[90vh] overflow-y-auto"
+              className="w-full max-w-[430px] bg-white rounded-t-3xl p-5 max-h-[90vh] overflow-y-auto pb-safe"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
-              <div className="flex items-center justify-between mb-5">
-                <h3 className="font-display text-xl font-semibold text-[#111317]">
+              <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4" />
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-display text-lg font-semibold text-[#111317]">
                   {editingExercise ? 'Editar exercício' : 'Prescrever exercício'}
                 </h3>
                 <button
                   type="button"
                   aria-label="Fechar"
                   onClick={() => setShowExerciseForm(false)}
-                  className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 flex items-center justify-center cursor-pointer"
+                  className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -612,102 +612,101 @@ export function PersonalTab({
     );
   }
 
-  // --- Main Personal Trainer Overview ---
+  // --- Main Personal Trainer Overview (Mobile-Only) ---
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Personal Header */}
-      <div className="bg-white rounded-3xl border border-zinc-200/90 p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div className="flex items-center gap-4">
+      <div className="bg-white rounded-3xl border border-zinc-200/90 p-5 space-y-4">
+        <div className="flex items-center gap-3.5">
           <ResilientImage
             src={APP_IMAGES.trainerAvatar}
             alt={profile.trainerName || 'Personal Trainer'}
             fallbackTitle="Personal"
-            className="w-16 h-16 rounded-2xl object-cover shrink-0"
+            className="w-14 h-14 rounded-2xl object-cover shrink-0"
           />
-          <div>
-            <p className="text-xs font-medium text-[#D94618]">
-              Área do Personal Trainer · {profile.trainerCref || 'Prescrição de Treinos'}
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[#D94618] truncate">
+              Área do Personal · {profile.trainerCref || 'Prescrição'}
             </p>
-            <h1 className="font-display text-2xl font-semibold text-[#111317] mt-0.5">
+            <h1 className="font-display text-xl font-semibold text-[#111317] truncate mt-0.5">
               {profile.trainerName || 'Personal Ana Costa'}
             </h1>
-            <p className="text-xs sm:text-sm text-zinc-500 mt-0.5">
-              Monte, organize e atualize as fichas de treino com instruções, repetições e carga ideal.
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Monte e ajuste treinos com instruções, reps e peso ideal.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={openCreateWorkout}
+            className="w-full min-h-[46px] px-4 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Montar novo treino
+          </button>
           {workouts.length === 0 && (
             <button
               type="button"
               disabled={seeding}
               onClick={onSeedStarter}
-              className="min-h-[46px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#111317] text-xs font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full min-h-[44px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#111317] text-xs font-medium inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               <Sparkles className="w-4 h-4 text-[#D94618]" />
               {seeding ? 'Carregando...' : 'Carregar ficha ABC padrão'}
             </button>
           )}
-          <button
-            type="button"
-            onClick={openCreateWorkout}
-            className="min-h-[46px] px-5 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-sm font-medium inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            Montar novo treino
-          </button>
         </div>
       </div>
 
       {/* Workouts Builder List */}
       <section>
-        <div className="flex items-center justify-between mb-3.5">
-          <h2 className="font-display text-lg font-semibold text-[#111317]">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-display text-base font-semibold text-[#111317]">
             Fichas prescritas para {profile.displayName.split(' ')[0]}
           </h2>
           <span className="text-xs text-zinc-500 tabular-nums">
-            {workouts.length} {workouts.length === 1 ? 'treino ativo' : 'treinos ativos'}
+            {workouts.length} {workouts.length === 1 ? 'treino' : 'treinos'}
           </span>
         </div>
 
         {workouts.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-zinc-200 p-8 text-center">
-            <ClipboardList className="w-7 h-7 text-zinc-400 mx-auto mb-3" />
+          <div className="bg-white rounded-3xl border border-zinc-200 p-6 text-center">
+            <ClipboardList className="w-7 h-7 text-zinc-400 mx-auto mb-2.5" />
             <p className="font-display text-base font-semibold text-[#111317]">
               Nenhuma ficha montada ainda
             </p>
-            <p className="text-sm text-zinc-500 max-w-md mx-auto mt-1 mb-5">
-              Crie uma nova ficha (ex.: Treino A, B, C) ou carregue o programa inicial pronto para
-              personalizar.
+            <p className="text-xs text-zinc-500 mt-1 mb-4">
+              Crie uma nova ficha (Treino A, B, C) ou carregue o programa padrão acima.
             </p>
             <button
               type="button"
               onClick={openCreateWorkout}
-              className="min-h-[46px] px-5 rounded-xl bg-[#111317] text-white text-sm font-medium inline-flex items-center gap-2 cursor-pointer"
+              className="w-full min-h-[46px] px-5 rounded-xl bg-[#111317] text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Criar primeira ficha
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-3.5">
             {workouts.map((w) => (
               <div
                 key={w.id}
-                className="bg-white rounded-2xl border border-zinc-200/90 p-5 flex flex-col justify-between gap-4"
+                className="bg-white rounded-2xl border border-zinc-200/90 p-4 flex flex-col justify-between gap-3.5"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-mono text-[#D94618]">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-mono text-[#D94618]">
                         Treino {w.code} · {w.daySchedule}
                       </p>
-                      <h3 className="font-display text-lg font-semibold text-[#111317] mt-0.5">
+                      <h3 className="font-display text-base font-semibold text-[#111317] mt-0.5">
                         {w.title}
                       </h3>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         aria-label={`Editar ficha ${w.title}`}
@@ -726,21 +725,21 @@ export function PersonalTab({
                       </button>
                     </div>
                   </div>
-                  <p className="text-xs text-zinc-500 mt-1.5">
+                  <p className="text-xs text-zinc-500 mt-1">
                     {w.focus} · {w.estimatedMinutes} min · {DIFFICULTY_LABELS[w.difficulty]}
                   </p>
                 </div>
 
-                <div className="pt-3.5 border-t border-zinc-100 flex items-center justify-between gap-3">
+                <div className="pt-3 border-t border-zinc-100 flex items-center justify-between gap-3">
                   <span className="text-xs font-medium text-zinc-700 tabular-nums">
                     {w.exerciseCount} {w.exerciseCount === 1 ? 'exercício' : 'exercícios'}
                   </span>
                   <button
                     type="button"
                     onClick={() => setSelectedWorkoutId(w.id)}
-                    className="min-h-[42px] px-4 rounded-xl bg-[#111317] hover:bg-[#1B1F26] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[42px] px-3.5 rounded-xl bg-[#111317] hover:bg-[#1B1F26] text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                   >
-                    Gerenciar exercícios
+                    Exercícios
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -750,26 +749,26 @@ export function PersonalTab({
         )}
       </section>
 
-      {/* Create / Edit Workout Plan Modal */}
+      {/* Create / Edit Workout Plan Bottom Sheet */}
       {showWorkoutForm && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end justify-center"
           onClick={() => setShowWorkoutForm(false)}
         >
           <div
-            className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-6 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-[430px] bg-white rounded-t-3xl p-5 max-h-[90vh] overflow-y-auto pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="font-display text-xl font-semibold text-[#111317]">
-                {editingWorkout ? 'Editar ficha de treino' : 'Montar nova ficha de treino'}
+            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4" />
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-display text-lg font-semibold text-[#111317]">
+                {editingWorkout ? 'Editar ficha de treino' : 'Montar nova ficha'}
               </h3>
               <button
                 type="button"
                 aria-label="Fechar"
                 onClick={() => setShowWorkoutForm(false)}
-                className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 flex items-center justify-center cursor-pointer"
+                className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

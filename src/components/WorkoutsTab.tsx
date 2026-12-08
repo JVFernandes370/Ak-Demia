@@ -34,15 +34,15 @@ export function WorkoutsTab({
   const strokeDashoffset = circumference - (stats.weeklyCompletionPct / 100) * circumference;
 
   return (
-    <div className="space-y-7">
-      {/* Greeting & Compact KPI Summary */}
+    <div className="space-y-5">
+      {/* Greeting & Quick Start */}
       <section aria-label="Resumo de treinos">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
-          <div>
-            <p className="text-xs font-medium text-zinc-500">
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-zinc-500 truncate">
               {profile.trainerName ? `Prescrição · ${profile.trainerName}` : 'Plano de Treino Ativo'}
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#111317] tracking-tight mt-0.5">
+            <h1 className="font-display text-2xl font-semibold text-[#111317] tracking-tight mt-0.5 truncate">
               Olá, {firstName}
             </h1>
           </div>
@@ -50,28 +50,28 @@ export function WorkoutsTab({
             <button
               type="button"
               onClick={() => onSelectWorkout(workouts[0])}
-              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] active:scale-[0.99] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] active:scale-[0.98] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Play className="w-4 h-4 fill-current" />
-              Iniciar Treino {workouts[0].code}
+              <Play className="w-3.5 h-3.5 fill-current" />
+              Treino {workouts[0].code}
             </button>
           )}
         </div>
 
-        {/* KPI Grid: 2 cols mobile, 4 cols desktop */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {/* Mobile 2x2 KPI Grid */}
+        <div className="grid grid-cols-2 gap-3">
           {/* Meta Semanal with SVG Ring */}
-          <div className="bg-white rounded-2xl border border-zinc-200/90 p-4 flex items-center justify-between gap-3">
+          <div className="bg-white rounded-2xl border border-zinc-200/90 p-3.5 flex items-center justify-between gap-2">
             <div>
-              <p className="text-xs text-zinc-500">Meta semanal</p>
-              <p className="font-display text-2xl font-bold text-[#111317] tabular-nums mt-1">
+              <p className="text-[11px] text-zinc-500">Meta semanal</p>
+              <p className="font-display text-xl font-bold text-[#111317] tabular-nums mt-0.5">
                 {stats.weekDaysTrained}
-                <span className="text-sm font-normal text-zinc-400">/{stats.weeklyGoalDays}</span>
+                <span className="text-xs font-normal text-zinc-400">/{stats.weeklyGoalDays}</span>
               </p>
-              <p className="text-xs text-zinc-500 mt-0.5">dias na semana</p>
+              <p className="text-[11px] text-zinc-500 mt-0.5">na semana</p>
             </div>
-            <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
-              <svg className="w-12 h-12 -rotate-90" viewBox="0 0 48 48" aria-hidden="true">
+            <div className="relative w-11 h-11 shrink-0 flex items-center justify-center">
+              <svg className="w-11 h-11 -rotate-90" viewBox="0 0 48 48" aria-hidden="true">
                 <circle
                   cx="24"
                   cy="24"
@@ -92,67 +92,67 @@ export function WorkoutsTab({
                   strokeDashoffset={strokeDashoffset}
                 />
               </svg>
-              <span className="absolute text-[11px] font-mono font-semibold text-[#111317] tabular-nums">
+              <span className="absolute text-[10px] font-mono font-semibold text-[#111317] tabular-nums">
                 {stats.weeklyCompletionPct}%
               </span>
             </div>
           </div>
 
           {/* Total de Dias Treinados */}
-          <div className="bg-white rounded-2xl border border-zinc-200/90 p-4">
+          <div className="bg-white rounded-2xl border border-zinc-200/90 p-3.5">
             <div className="flex items-center justify-between">
-              <p className="text-xs text-zinc-500">Dias treinados</p>
+              <p className="text-[11px] text-zinc-500">Dias treinados</p>
               <CalendarCheck2 className="w-4 h-4 text-[#0D9488]" />
             </div>
-            <p className="font-display text-2xl font-bold text-[#111317] tabular-nums mt-1">
+            <p className="font-display text-xl font-bold text-[#111317] tabular-nums mt-0.5">
               {stats.totalDaysTrained}
             </p>
-            <p className="text-xs text-zinc-500 mt-0.5 tabular-nums">
-              {stats.monthDaysTrained} {stats.monthDaysTrained === 1 ? 'dia' : 'dias'} neste mês
+            <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
+              {stats.monthDaysTrained} {stats.monthDaysTrained === 1 ? 'dia' : 'dias'} no mês
             </p>
           </div>
 
           {/* Sequência */}
-          <div className="bg-white rounded-2xl border border-zinc-200/90 p-4">
+          <div className="bg-white rounded-2xl border border-zinc-200/90 p-3.5">
             <div className="flex items-center justify-between">
-              <p className="text-xs text-zinc-500">Sequência ativa</p>
+              <p className="text-[11px] text-zinc-500">Sequência ativa</p>
               <Flame className="w-4 h-4 text-[#D94618]" />
             </div>
-            <p className="font-display text-2xl font-bold text-[#111317] tabular-nums mt-1">
+            <p className="font-display text-xl font-bold text-[#111317] tabular-nums mt-0.5">
               {stats.currentStreakDays}
-              <span className="text-sm font-normal text-zinc-500 ml-1">
+              <span className="text-xs font-normal text-zinc-500 ml-1">
                 {stats.currentStreakDays === 1 ? 'dia' : 'dias'}
               </span>
             </p>
-            <p className="text-xs text-zinc-500 mt-0.5">consecutivos</p>
+            <p className="text-[11px] text-zinc-500 mt-0.5">consecutivos</p>
           </div>
 
           {/* Volume Total */}
-          <div className="bg-white rounded-2xl border border-zinc-200/90 p-4">
-            <p className="text-xs text-zinc-500">Volume registrado</p>
-            <p className="font-display text-2xl font-bold text-[#111317] tabular-nums mt-1">
+          <div className="bg-white rounded-2xl border border-zinc-200/90 p-3.5">
+            <p className="text-[11px] text-zinc-500">Volume registrado</p>
+            <p className="font-display text-xl font-bold text-[#111317] tabular-nums mt-0.5">
               {stats.totalVolumeKg >= 1000
                 ? `${(stats.totalVolumeKg / 1000).toFixed(1)}t`
                 : `${Math.round(stats.totalVolumeKg)} kg`}
             </p>
-            <p className="text-xs text-zinc-500 mt-0.5 tabular-nums">
-              {stats.totalSessions} {stats.totalSessions === 1 ? 'sessão concluída' : 'sessões concluídas'}
+            <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
+              {stats.totalSessions} {stats.totalSessions === 1 ? 'sessão' : 'sessões'}
             </p>
           </div>
         </div>
       </section>
 
-      {/* 14-Day Attendance Strip */}
-      <section className="bg-white rounded-2xl border border-zinc-200/90 p-4 sm:p-5">
+      {/* 14-Day Attendance Strip (2 crisp mobile rows of 7) */}
+      <section className="bg-white rounded-2xl border border-zinc-200/90 p-4">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display text-base font-semibold text-[#111317]">
+          <h2 className="font-display text-sm font-semibold text-[#111317]">
             Frequência recente (14 dias)
           </h2>
           <span className="text-xs text-zinc-500 tabular-nums">
-            {last14.filter((d) => d.trained).length} de 14 dias
+            {last14.filter((d) => d.trained).length}/14 dias
           </span>
         </div>
-        <div className="grid grid-cols-7 sm:grid-cols-14 gap-1.5 sm:gap-2">
+        <div className="grid grid-cols-7 gap-1.5">
           {last14.map((day) => (
             <div
               key={day.dateKey}
@@ -173,26 +173,20 @@ export function WorkoutsTab({
       </section>
 
       {/* Personal Trainer Strip */}
-      <section className="bg-[#111317] text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
+      <section className="bg-[#111317] text-white rounded-2xl p-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <ResilientImage
             src={APP_IMAGES.trainerAvatar}
             alt={profile.trainerName || 'Personal Trainer'}
             fallbackTitle="Personal"
-            className="w-12 h-12 rounded-xl object-cover shrink-0"
+            className="w-11 h-11 rounded-xl object-cover shrink-0"
           />
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs text-zinc-400">
+            <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
               <UserCheck className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
-              <span>Personal responsável</span>
-              {profile.trainerCref && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="truncate">{profile.trainerCref}</span>
-                </>
-              )}
+              <span className="truncate">{profile.trainerCref || 'Personal responsável'}</span>
             </div>
-            <p className="font-display text-base font-semibold text-white truncate mt-0.5">
+            <p className="font-display text-sm font-semibold text-white truncate mt-0.5">
               {profile.trainerName || 'Personal Ana Costa'}
             </p>
           </div>
@@ -200,22 +194,22 @@ export function WorkoutsTab({
         <button
           type="button"
           onClick={onGoToPersonal}
-          className="min-h-[44px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="min-h-[42px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
-          Montar ou editar treinos
-          <ChevronRight className="w-4 h-4" />
+          Montar
+          <ChevronRight className="w-3.5 h-3.5" />
         </button>
       </section>
 
-      {/* Workout List to Follow */}
+      {/* Workout List to Follow (Mobile 1-Column Feed) */}
       <section>
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-3">
           <div>
-            <h2 className="font-display text-xl font-semibold text-[#111317] tracking-tight">
+            <h2 className="font-display text-lg font-semibold text-[#111317] tracking-tight">
               Lista de treinos a seguir
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Toque em uma ficha para ver como fazer cada exercício, repetições e carga ideal.
+              Toque em uma ficha para ver como fazer, reps e carga ideal.
             </p>
           </div>
           <span className="text-xs font-mono text-zinc-500 tabular-nums whitespace-nowrap">
@@ -224,46 +218,45 @@ export function WorkoutsTab({
         </div>
 
         {loadingWorkouts ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="space-y-3.5">
             {[1, 2, 3].map((item) => (
               <div
                 key={item}
                 className="bg-white rounded-3xl border border-zinc-200 overflow-hidden animate-pulse"
               >
-                <div className="h-44 bg-zinc-200" />
-                <div className="p-5 space-y-3">
+                <div className="h-36 bg-zinc-200" />
+                <div className="p-4 space-y-2.5">
                   <div className="h-4 bg-zinc-200 rounded w-1/3" />
-                  <div className="h-6 bg-zinc-200 rounded w-3/4" />
-                  <div className="h-4 bg-zinc-100 rounded w-full" />
+                  <div className="h-5 bg-zinc-200 rounded w-3/4" />
                 </div>
               </div>
             ))}
           </div>
         ) : workouts.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-zinc-200 p-7 sm:p-10 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-[#D94618]/10 text-[#D94618] flex items-center justify-center mx-auto mb-4">
+          <div className="bg-white rounded-3xl border border-zinc-200 p-6 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-[#D94618]/10 text-[#D94618] flex items-center justify-center mx-auto mb-3">
               <Sparkles className="w-6 h-6" />
             </div>
-            <h3 className="font-display text-lg font-semibold text-[#111317] mb-1.5">
-              Sua lista de treinos ainda está vazia
+            <h3 className="font-display text-base font-semibold text-[#111317] mb-1">
+              Sua lista de treinos está vazia
             </h3>
-            <p className="text-sm text-zinc-600 max-w-md mx-auto leading-relaxed mb-6">
-              Carregue a ficha ABC completa montada pela Personal Ana Costa (com guia de execução,
-              repetições e carga ideal) ou crie seus próprios treinos na área do Personal.
+            <p className="text-xs text-zinc-600 leading-relaxed mb-5">
+              Carregue a ficha ABC montada pela Personal Ana Costa ou crie seus próprios treinos na
+              aba Personal.
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <div className="flex flex-col gap-2.5">
               <button
                 type="button"
                 disabled={seeding}
                 onClick={onSeedStarter}
-                className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+                className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
               >
                 {seeding ? 'Montando fichas...' : 'Carregar ficha ABC do Personal'}
               </button>
               <button
                 type="button"
                 onClick={onGoToPersonal}
-                className="w-full sm:w-auto min-h-[48px] px-5 py-3 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#111317] text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full min-h-[46px] px-5 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#111317] text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Criar ficha do zero
@@ -271,35 +264,33 @@ export function WorkoutsTab({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="space-y-4">
             {workouts.map((workout) => (
               <button
                 key={workout.id}
                 type="button"
                 onClick={() => onSelectWorkout(workout)}
-                className="group text-left bg-white rounded-3xl border border-zinc-200/90 overflow-hidden hover:border-zinc-300 transition-all flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94618]"
+                className="group w-full text-left bg-white rounded-3xl border border-zinc-200/90 overflow-hidden active:scale-[0.99] transition-all flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94618]"
               >
-                <div className="relative h-44 w-full overflow-hidden bg-[#111317]">
+                <div className="relative h-40 w-full overflow-hidden bg-[#111317]">
                   <ResilientImage
                     src={getCoverImage(workout.coverKey)}
                     alt={`Foto de capa do Treino ${workout.code} - ${workout.title}`}
                     fallbackTitle={`Treino ${workout.code}`}
-                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                    className="w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-                  <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-2 text-white">
-                    <div>
-                      <p className="text-xs font-mono text-zinc-300 tracking-wide">
-                        Treino {workout.code} · {workout.daySchedule}
-                      </p>
-                      <h3 className="font-display text-lg font-semibold leading-snug text-white mt-0.5">
-                        {workout.title}
-                      </h3>
-                    </div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+                  <div className="absolute bottom-3 left-4 right-4 text-white">
+                    <p className="text-[11px] font-mono text-zinc-300 tracking-wide">
+                      Treino {workout.code} · {workout.daySchedule}
+                    </p>
+                    <h3 className="font-display text-lg font-semibold leading-snug text-white mt-0.5">
+                      {workout.title}
+                    </h3>
                   </div>
                 </div>
 
-                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div className="p-4 flex flex-col gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
                       <span>{workout.focus}</span>
@@ -309,18 +300,18 @@ export function WorkoutsTab({
                       <span>{DIFFICULTY_LABELS[workout.difficulty]}</span>
                     </div>
                     {workout.notes && (
-                      <p className="text-xs text-zinc-600 leading-relaxed mt-3 line-clamp-2">
+                      <p className="text-xs text-zinc-600 leading-relaxed mt-2 line-clamp-2">
                         {workout.notes}
                       </p>
                     )}
                   </div>
 
-                  <div className="pt-3.5 border-t border-zinc-100 flex items-center justify-between text-xs">
+                  <div className="pt-3 border-t border-zinc-100 flex items-center justify-between text-xs">
                     <span className="font-medium text-zinc-700 tabular-nums">
                       {workout.exerciseCount}{' '}
                       {workout.exerciseCount === 1 ? 'exercício prescrito' : 'exercícios prescritos'}
                     </span>
-                    <span className="font-medium text-[#D94618] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                    <span className="font-medium text-[#D94618] inline-flex items-center gap-1">
                       Abrir ficha
                       <ChevronRight className="w-4 h-4" />
                     </span>

@@ -227,7 +227,7 @@ export function WorkoutRunnerSheet({
       </div>
 
       {/* Workout Header Banner */}
-      <div className="relative rounded-3xl overflow-hidden bg-[#111317] min-h-[190px]">
+      <div className="relative rounded-3xl overflow-hidden bg-[#111317] min-h-[168px]">
         <ResilientImage
           src={getCoverImage(workout.coverKey)}
           alt={workout.title}
@@ -235,15 +235,15 @@ export function WorkoutRunnerSheet({
           className="absolute inset-0 w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/25" />
-        <div className="relative z-10 p-6 sm:p-8 flex flex-col justify-end min-h-[190px] text-white">
-          <p className="text-xs font-mono text-zinc-300">
+        <div className="relative z-10 p-5 flex flex-col justify-end min-h-[168px] text-white">
+          <p className="text-[11px] font-mono text-zinc-300">
             Treino {workout.code} · {workout.daySchedule} · {workout.estimatedMinutes} min ·{' '}
             {DIFFICULTY_LABELS[workout.difficulty]}
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-white mt-1">
+          <h1 className="font-display text-xl font-semibold text-white mt-1">
             {workout.title}
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-300 mt-1.5 max-w-2xl">
+          <p className="text-xs text-zinc-300 mt-1">
             Prescrito por {workout.trainerName}
             {workout.notes ? ` — ${workout.notes}` : ''}
           </p>
@@ -251,27 +251,27 @@ export function WorkoutRunnerSheet({
       </div>
 
       {/* Live Progress & Rest Timer Bar */}
-      <div className="bg-white rounded-2xl border border-zinc-200/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-6">
+      <div className="bg-white rounded-2xl border border-zinc-200/90 p-3.5 space-y-3">
+        <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs text-zinc-500">Séries concluídas</p>
-            <p className="font-mono text-lg font-bold text-[#111317] tabular-nums">
+            <p className="text-[11px] text-zinc-500">Séries concluídas</p>
+            <p className="font-mono text-base font-bold text-[#111317] tabular-nums">
               {statsSummary.doneSets}/{statsSummary.totalSets}
             </p>
           </div>
-          <div className="h-8 w-px bg-zinc-200" />
-          <div>
-            <p className="text-xs text-zinc-500">Volume atual</p>
-            <p className="font-mono text-lg font-bold text-[#111317] tabular-nums">
+          <div className="text-right">
+            <p className="text-[11px] text-zinc-500">Volume atual</p>
+            <p className="font-mono text-base font-bold text-[#111317] tabular-nums">
               {statsSummary.totalVolumeKg.toLocaleString('pt-BR')} kg
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zinc-100 text-[#111317]">
+        <div className="pt-2.5 border-t border-zinc-100 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-100 text-[#111317] flex-1">
             <Timer className="w-4 h-4 text-[#D94618]" />
-            <span className="font-mono text-sm font-semibold tabular-nums">
+            <span className="text-xs text-zinc-600">Descanso:</span>
+            <span className="font-mono text-sm font-semibold tabular-nums ml-auto">
               {formatTimer(restRemaining)}
             </span>
           </div>
@@ -440,17 +440,17 @@ export function WorkoutRunnerSheet({
         </div>
       )}
 
-      {/* Sticky Bottom Finish CTA */}
+      {/* Sticky Bottom Finish CTA (Anchored to 430px Mobile Frame) */}
       {exercises.length > 0 && (
-        <div className="fixed bottom-[64px] lg:bottom-0 left-0 right-0 z-30 p-3.5 sm:p-4 bg-gradient-to-t from-[#F6F7F8] via-[#F6F7F8]/95 to-transparent pointer-events-none">
-          <div className="max-w-3xl mx-auto pointer-events-auto">
+        <div className="fixed bottom-[64px] left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 p-3.5 bg-gradient-to-t from-[#F6F7F8] via-[#F6F7F8]/95 to-transparent pointer-events-none">
+          <div className="pointer-events-auto">
             <button
               type="button"
               onClick={() => setShowFinishModal(true)}
-              className="w-full min-h-[52px] px-5 py-3 rounded-2xl bg-[#111317] hover:bg-[#1B1F26] active:scale-[0.99] text-white text-sm font-medium flex items-center justify-center gap-2 shadow-lg shadow-black/15 transition-all cursor-pointer"
+              className="w-full min-h-[50px] px-4 py-3 rounded-2xl bg-[#111317] hover:bg-[#1B1F26] active:scale-[0.99] text-white text-sm font-medium flex items-center justify-center gap-2 shadow-lg shadow-black/15 transition-all cursor-pointer"
             >
               <CheckCircle2 className="w-5 h-5 text-[#0D9488]" />
-              Finalizar e registrar treino no histórico
+              Finalizar e registrar treino
             </button>
           </div>
         </div>
@@ -459,20 +459,20 @@ export function WorkoutRunnerSheet({
       {/* Exercise Guide Bottom Sheet */}
       {guideExercise && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end justify-center"
           onClick={() => setGuideExercise(null)}
         >
           <div
-            className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-6 sm:p-7 max-h-[88vh] overflow-y-auto"
+            className="w-full max-w-[430px] bg-white rounded-t-3xl p-5 max-h-[85vh] overflow-y-auto pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-5 sm:hidden" />
-            <div className="flex items-start justify-between gap-4 mb-5">
+            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4" />
+            <div className="flex items-start justify-between gap-3 mb-4">
               <div>
                 <p className="text-xs font-medium text-[#D94618]">
                   Guia de execução · {guideExercise.muscleGroup}
                 </p>
-                <h3 className="font-display text-xl font-semibold text-[#111317] mt-0.5">
+                <h3 className="font-display text-lg font-semibold text-[#111317] mt-0.5">
                   {guideExercise.name}
                 </h3>
               </div>
@@ -480,13 +480,13 @@ export function WorkoutRunnerSheet({
                 type="button"
                 aria-label="Fechar guia"
                 onClick={() => setGuideExercise(null)}
-                className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-700 cursor-pointer shrink-0"
+                className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-700 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80 mb-5">
+            <div className="grid grid-cols-3 gap-2.5 p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200/80 mb-4">
               <div>
                 <p className="text-[11px] text-zinc-500">Prescrição</p>
                 <p className="font-mono text-sm font-semibold text-[#111317] tabular-nums mt-0.5">
@@ -496,7 +496,7 @@ export function WorkoutRunnerSheet({
               <div>
                 <p className="text-[11px] text-zinc-500">Peso ideal</p>
                 <p className="font-mono text-sm font-semibold text-[#D94618] tabular-nums mt-0.5">
-                  {guideExercise.idealWeightKg > 0 ? `${guideExercise.idealWeightKg} kg` : 'Peso corporal'}
+                  {guideExercise.idealWeightKg > 0 ? `${guideExercise.idealWeightKg} kg` : 'Corporal'}
                 </p>
               </div>
               <div>
@@ -517,12 +517,12 @@ export function WorkoutRunnerSheet({
               </div>
 
               {guideExercise.postureTip && (
-                <div className="p-4 rounded-2xl bg-teal-50/70 border border-teal-200/80">
+                <div className="p-3.5 rounded-2xl bg-teal-50/70 border border-teal-200/80">
                   <div className="flex items-center gap-2 text-xs font-semibold text-teal-900 mb-1">
                     <ShieldCheck className="w-4 h-4 text-[#0D9488]" />
                     <span>Dica de postura e segurança</span>
                   </div>
-                  <p className="text-xs sm:text-sm text-teal-900/90 leading-relaxed">
+                  <p className="text-xs text-teal-900/90 leading-relaxed">
                     {guideExercise.postureTip}
                   </p>
                 </div>
@@ -532,7 +532,7 @@ export function WorkoutRunnerSheet({
             <button
               type="button"
               onClick={() => setGuideExercise(null)}
-              className="w-full min-h-[48px] mt-6 rounded-xl bg-[#111317] text-white text-sm font-medium hover:bg-[#1B1F26] cursor-pointer"
+              className="w-full min-h-[48px] mt-5 rounded-xl bg-[#111317] text-white text-sm font-medium hover:bg-[#1B1F26] cursor-pointer"
             >
               Entendido, voltar ao exercício
             </button>
@@ -540,26 +540,26 @@ export function WorkoutRunnerSheet({
         </div>
       )}
 
-      {/* Finish & Log Workout Sheet */}
+      {/* Finish & Log Workout Bottom Sheet */}
       {showFinishModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end justify-center"
           onClick={() => setShowFinishModal(false)}
         >
           <div
-            className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-6 sm:p-7"
+            className="w-full max-w-[430px] bg-white rounded-t-3xl p-5 pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-5 sm:hidden" />
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="font-display text-xl font-semibold text-[#111317]">
+            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4" />
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-display text-lg font-semibold text-[#111317]">
                 Registrar treino concluído
               </h3>
               <button
                 type="button"
                 aria-label="Fechar"
                 onClick={() => setShowFinishModal(false)}
-                className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 flex items-center justify-center text-zinc-700 cursor-pointer"
+                className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 flex items-center justify-center text-zinc-700 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
