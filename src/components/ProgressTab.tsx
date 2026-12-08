@@ -143,27 +143,27 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
   };
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex items-end justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-zinc-500">Evolução física e consistência</p>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#111317] tracking-tight mt-0.5">
-            Progresso e histórico
+          <h1 className="font-display text-2xl font-semibold text-[#111317] tracking-tight mt-0.5">
+            Progresso
           </h1>
         </div>
         <button
           type="button"
           onClick={openNewMetric}
-          className="min-h-[46px] px-5 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="min-h-[42px] px-3.5 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
-          Registrar medidas
+          Medidas
         </button>
       </div>
 
       {/* Physical Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3">
         <div className="bg-white rounded-2xl border border-zinc-200/90 p-4">
           <p className="text-xs text-zinc-500">Peso atual</p>
           <p className="font-display text-2xl font-bold text-[#111317] tabular-nums mt-1">
@@ -209,13 +209,13 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
         </div>
       </div>
 
-      {/* Main Layout: Charts + 28-Day Attendance */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      {/* Main Layout: Charts + 28-Day Attendance (Mobile Stack) */}
+      <div className="space-y-4">
         {/* Interactive Evolution Chart */}
-        <section className="lg:col-span-8 bg-white rounded-3xl border border-zinc-200/90 p-5 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <section className="bg-white rounded-3xl border border-zinc-200/90 p-4">
+          <div className="space-y-3 mb-4">
             <div>
-              <h2 className="font-display text-lg font-semibold text-[#111317]">
+              <h2 className="font-display text-base font-semibold text-[#111317]">
                 Gráfico de evolução física
               </h2>
               <p className="text-xs text-zinc-500 mt-0.5">
@@ -223,12 +223,12 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-zinc-100 rounded-xl">
+            <div className="grid grid-cols-4 gap-1 p-1 bg-zinc-100 rounded-xl">
               {(
                 [
                   { key: 'weightKg', label: 'Peso' },
                   { key: 'muscleMassKg', label: 'Massa' },
-                  { key: 'bodyFatPct', label: '% Gordura' },
+                  { key: 'bodyFatPct', label: '% Gord.' },
                   { key: 'volume', label: 'Volume' },
                 ] as { key: ChartKey; label: string }[]
               ).map((item) => (
@@ -236,7 +236,7 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
                   key={item.key}
                   type="button"
                   onClick={() => setActiveChart(item.key)}
-                  className={`min-h-[36px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[36px] px-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     activeChart === item.key
                       ? 'bg-white text-[#111317] shadow-xs'
                       : 'text-zinc-600 hover:text-[#111317]'
@@ -344,7 +344,7 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
         </section>
 
         {/* 28-Day Trained Days Calendar */}
-        <section className="lg:col-span-4 bg-white rounded-3xl border border-zinc-200/90 p-5 sm:p-6 flex flex-col justify-between">
+        <section className="bg-white rounded-3xl border border-zinc-200/90 p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-1">
               <h2 className="font-display text-lg font-semibold text-[#111317]">
@@ -387,10 +387,10 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
 
       {/* Body Metrics History Table */}
       {metrics.length > 0 && (
-        <section className="bg-white rounded-3xl border border-zinc-200/90 p-5 sm:p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-display text-lg font-semibold text-[#111317]">
-              Avaliações físicas registradas
+        <section className="bg-white rounded-3xl border border-zinc-200/90 p-4">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-display text-base font-semibold text-[#111317]">
+              Avaliações físicas
             </h2>
             <span className="text-xs text-zinc-500 tabular-nums">{metrics.length} registros</span>
           </div>
@@ -398,14 +398,14 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
             {metrics.map((m) => (
               <div
                 key={m.id}
-                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                className="py-3 flex items-start justify-between gap-2"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-medium text-[#111317] tabular-nums">
                     {formatDateKeyBr(m.dateKey)}
                   </p>
-                  <p className="text-xs text-zinc-500 tabular-nums mt-0.5">
-                    Peso {m.weightKg} kg · Massa muscular {m.muscleMassKg} kg · Gordura {m.bodyFatPct}% · Cintura {m.waistCm} cm
+                  <p className="text-xs text-zinc-500 tabular-nums mt-0.5 leading-relaxed">
+                    Peso {m.weightKg} kg · Massa {m.muscleMassKg} kg · Gordura {m.bodyFatPct}% · Cintura {m.waistCm} cm
                   </p>
                   {m.notes && <p className="text-xs text-zinc-600 mt-1">{m.notes}</p>}
                 </div>
@@ -413,7 +413,7 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
                   type="button"
                   aria-label={`Remover medição de ${formatDateKeyBr(m.dateKey)}`}
                   onClick={() => deleteBodyMetric(uid, m.id)}
-                  className="self-end sm:self-center min-w-[40px] min-h-[40px] rounded-xl text-zinc-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center cursor-pointer"
+                  className="shrink-0 min-w-[40px] min-h-[40px] rounded-xl text-zinc-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -424,17 +424,17 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
       )}
 
       {/* Workout & Exercise History */}
-      <section className="bg-white rounded-3xl border border-zinc-200/90 p-5 sm:p-6">
-        <div className="flex items-center justify-between mb-4">
+      <section className="bg-white rounded-3xl border border-zinc-200/90 p-4">
+        <div className="flex items-center justify-between gap-2 mb-3">
           <div>
-            <h2 className="font-display text-lg font-semibold text-[#111317]">
-              Histórico de exercícios e treinos
+            <h2 className="font-display text-base font-semibold text-[#111317]">
+              Histórico de exercícios
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Cada treino concluído contabiliza automaticamente seus dias treinados.
+              Contabiliza automaticamente seus dias treinados.
             </p>
           </div>
-          <span className="text-xs font-mono text-zinc-500 tabular-nums">{logs.length} sessões</span>
+          <span className="text-xs font-mono text-zinc-500 tabular-nums shrink-0">{logs.length} sessões</span>
         </div>
 
         {logs.length === 0 ? (
@@ -510,17 +510,17 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
         )}
       </section>
 
-      {/* Register Body Metric Sheet */}
+      {/* Register Body Metric Bottom Sheet */}
       {showMetricModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end justify-center"
           onClick={() => setShowMetricModal(false)}
         >
           <div
-            className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-6"
+            className="w-full max-w-[430px] max-h-[90vh] overflow-y-auto bg-white rounded-t-3xl p-5 pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
+            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4" />
             <div className="flex items-center justify-between mb-5">
               <h3 className="font-display text-xl font-semibold text-[#111317]">
                 Nova avaliação física

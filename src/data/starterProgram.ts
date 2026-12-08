@@ -1,11 +1,16 @@
 import type { DifficultyLevel, WorkoutCoverKey } from '../types/gym';
+import heroGymImg from '../assets/images/hero_gym_training_1796766012646.jpg';
+import upperBodyImg from '../assets/images/workout_upper_body_1796766013615.jpg';
+import lowerBodyImg from '../assets/images/workout_lower_body_1796766015102.jpg';
+import backCoreImg from '../assets/images/workout_back_core_1796766015625.jpg';
+import trainerAvatarImg from '../assets/images/personal_trainer_avatar_1796766015882.jpg';
 
 export const APP_IMAGES = {
-  hero: '/src/assets/images/hero_gym_training_1796766012646.jpg',
-  upper: '/src/assets/images/workout_upper_body_1796766013615.jpg',
-  lower: '/src/assets/images/workout_lower_body_1796766015102.jpg',
-  back: '/src/assets/images/workout_back_core_1796766015625.jpg',
-  trainerAvatar: '/src/assets/images/personal_trainer_avatar_1796766015882.jpg',
+  hero: heroGymImg,
+  upper: upperBodyImg,
+  lower: lowerBodyImg,
+  back: backCoreImg,
+  trainerAvatar: trainerAvatarImg,
 } as const;
 
 export function getCoverImage(coverKey: WorkoutCoverKey): string {

@@ -38,6 +38,8 @@ function mapAuthError(err: unknown): string {
       return 'A janela de login do Google foi fechada antes da conclusão.';
     case 'auth/operation-not-allowed':
       return 'O login por E-mail/Senha ainda não foi ativado no Console do Firebase (Authentication → Sign-in method → E-mail/senha). Enquanto isso, você pode entrar imediatamente com sua conta Google abaixo.';
+    case 'auth/unauthorized-domain':
+      return 'Domínio não autorizado no Firebase. No Firebase Console, acesse Authentication → Settings → Authorized domains e adicione o domínio do seu site (ex.: seu-usuario.github.io).';
     case 'auth/too-many-requests':
       return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
     default:
@@ -113,8 +115,9 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
 
   if (unverifiedUser) {
     return (
-      <div className="min-h-screen bg-[#F6F7F8] flex items-center justify-center p-5">
-        <div className="w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-7 sm:p-8">
+      <div className="min-h-screen bg-[#E9ECEF] flex justify-center">
+        <div className="w-full max-w-[430px] min-h-screen bg-[#F6F7F8] flex items-center justify-center p-5 shadow-[0_0_40px_rgba(17,19,23,0.08)]">
+          <div className="w-full bg-white rounded-3xl border border-zinc-200 p-6">
           <p className="font-display text-lg font-bold tracking-tight text-[#111317] mb-6">ForjaFit</p>
           <div className="w-12 h-12 rounded-2xl bg-[#0D9488]/10 text-[#0D9488] flex items-center justify-center mb-4">
             <Mail className="w-6 h-6" />
@@ -174,56 +177,50 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
               Voltar para outra conta
             </button>
           </div>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F7F8] lg:grid lg:grid-cols-12 items-stretch">
-      {/* Editorial Hero Column (Top banner on mobile, full height split on desktop) */}
-      <div className="relative lg:col-span-6 xl:col-span-7 min-h-[250px] sm:min-h-[300px] lg:min-h-screen overflow-hidden bg-[#111317]">
-        <ResilientImage
-          src={APP_IMAGES.hero}
-          alt="Academia moderna equipada com barras e kettlebells sob iluminação natural"
-          fallbackTitle="ForjaFit Studio"
-          className="absolute inset-0 w-full h-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/25" />
+    <div className="min-h-screen bg-[#E9ECEF] flex justify-center">
+      <div className="w-full max-w-[430px] min-h-screen bg-[#F6F7F8] flex flex-col shadow-[0_0_40px_rgba(17,19,23,0.08)]">
+        {/* Mobile Editorial Hero Header */}
+        <div className="relative h-[230px] shrink-0 overflow-hidden bg-[#111317]">
+          <ResilientImage
+            src={APP_IMAGES.hero}
+            alt="Academia moderna equipada com barras e kettlebells sob iluminação natural"
+            fallbackTitle="ForjaFit Studio"
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/25" />
 
-        <div className="relative z-10 h-full flex flex-col justify-between p-6 sm:p-10 lg:p-14 text-white">
-          <div className="flex items-center justify-between">
-            <span className="font-display text-xl sm:text-2xl font-bold tracking-tight">ForjaFit</span>
-            <span className="text-xs text-zinc-300 tracking-wide">Treino · Personal · Evolução</span>
-          </div>
+          <div className="relative z-10 h-full flex flex-col justify-between p-5 text-white">
+            <div className="flex items-center justify-between">
+              <span className="font-display text-xl font-bold tracking-tight">ForjaFit</span>
+              <span className="text-[11px] text-zinc-300 tracking-wide">App de Academia</span>
+            </div>
 
-          <div className="max-w-xl mt-10 lg:mt-0">
-            <h1
-              className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight leading-[1.1] text-white mb-4"
-              style={{ textWrap: 'balance' }}
-            >
-              Sua rotina de academia organizada do primeiro ao último set.
-            </h1>
-            <p className="text-sm sm:text-base text-zinc-200 leading-relaxed max-w-lg">
-              Siga as fichas montadas pelo seu personal com guia passo a passo, carga ideal e
-              repetições, enquanto acompanha seus dias treinados e gráficos de evolução física.
-            </p>
-            <div className="mt-6 pt-5 border-t border-white/15 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-300">
-              <span>Fichas montadas pelo personal</span>
-              <span aria-hidden="true">·</span>
-              <span>Cálculo automático de dias treinados</span>
-              <span aria-hidden="true">·</span>
-              <span>Gráficos de peso e massa muscular</span>
+            <div>
+              <h1
+                className="font-display text-2xl font-semibold tracking-tight leading-[1.15] text-white mb-2"
+                style={{ textWrap: 'balance' }}
+              >
+                Seus treinos, personal e evolução no celular.
+              </h1>
+              <p className="text-xs text-zinc-200 leading-relaxed">
+                Guia passo a passo, carga ideal, cálculo de dias treinados e gráficos físicos.
+              </p>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Authentication Column */}
-      <div className="lg:col-span-6 xl:col-span-5 flex items-center justify-center p-5 sm:p-8 lg:p-12">
-        <div className="w-full max-w-md bg-white rounded-3xl border border-zinc-200/90 p-6 sm:p-8">
-          <div className="mb-6">
-            <h2 className="font-display text-2xl font-semibold text-[#111317] tracking-tight">
+        {/* Mobile Authentication Card */}
+        <div className="flex-1 -mt-5 relative z-20 px-4 pb-8">
+          <div className="w-full bg-white rounded-3xl border border-zinc-200/90 p-5 shadow-xs">
+            <div className="mb-5">
+              <h2 className="font-display text-xl font-semibold text-[#111317] tracking-tight">
               {mode === 'login'
                 ? 'Entrar na sua conta'
                 : mode === 'register'
