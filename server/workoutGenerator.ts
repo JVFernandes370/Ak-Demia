@@ -168,7 +168,8 @@ export async function handleGenerateWorkoutRequest(
     };
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const rawApiKey = process.env.GEMINI_API_KEY || '';
+  const apiKey = rawApiKey.trim().replace(/^['"]|['"]$/g, '');
   if (!apiKey) {
     return {
       status: 503,
@@ -252,86 +253,127 @@ export async function handleGenerateWorkoutRequest(
     'Use coverKey = "upper" para treinos focados em peito/ombro/braços, "lower" para pernas/glúteos, "back" para costas/core, e "hero" para corpo inteiro ou metabólico.',
   ].join(' ');
 
-  try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: `Monte o plano personalizado de treino para o seguinte perfil:\n${userContextLines.join('\n')}`,
-      config: {
-        systemInstruction,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        responseMimeType: 'application/json',
-        responseSchema: {
+  const responseSchema = {
+    type: Type.OBJECT,
+    properties: {
+      summary: {
+        type: Type.STRING,
+        description: 'Resumo direto da estratégia do plano montado em 1 ou 2 frases.',
+      },
+      adaptationNotes: {
+        type: Type.STRING,
+        description: 'Explicação das adaptações de segurança para comorbidades ou recomendações gerais de progressão.',
+      },
+      workouts: {
+        type: Type.ARRAY,
+        items: {
           type: Type.OBJECT,
           properties: {
-            summary: {
-              type: Type.STRING,
-              description: 'Resumo direto da estratégia do plano montado em 1 ou 2 frases.',
-            },
-            adaptationNotes: {
-              type: Type.STRING,
-              description: 'Explicação das adaptações de segurança para comorbidades ou recomendações gerais de progressão.',
-            },
-            workouts: {
+            code: { type: Type.STRING, description: 'Letra curta da ficha, ex.: A, B, C' },
+            title: { type: Type.STRING, description: 'Título da ficha, ex.: Peito, Ombro e Tríceps' },
+            focus: { type: Type.STRING, description: 'Foco resumido da ficha' },
+            daySchedule: { type: Type.STRING, description: 'Sugestão de rodízio, ex.: Rodízio 1 · Seg e Qui' },
+            notes: { type: Type.STRING, description: 'Orientações de aquecimento e cuidados para esta ficha' },
+            coverKey: { type: Type.STRING, description: 'upper, lower, back ou hero' },
+            estimatedMinutes: { type: Type.INTEGER },
+            difficulty: { type: Type.STRING, description: 'iniciante, intermediario ou avancado' },
+            exercises: {
               type: Type.ARRAY,
               items: {
                 type: Type.OBJECT,
                 properties: {
-                  code: { type: Type.STRING, description: 'Letra curta da ficha, ex.: A, B, C' },
-                  title: { type: Type.STRING, description: 'Título da ficha, ex.: Peito, Ombro e Tríceps' },
-                  focus: { type: Type.STRING, description: 'Foco resumido da ficha' },
-                  daySchedule: { type: Type.STRING, description: 'Sugestão de rodízio, ex.: Rodízio 1 · Seg e Qui' },
-                  notes: { type: Type.STRING, description: 'Orientações de aquecimento e cuidados para esta ficha' },
-                  coverKey: { type: Type.STRING, description: 'upper, lower, back ou hero' },
-                  estimatedMinutes: { type: Type.INTEGER },
-                  difficulty: { type: Type.STRING, description: 'iniciante, intermediario ou avancado' },
-                  exercises: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        name: { type: Type.STRING },
-                        muscleGroup: { type: Type.STRING },
-                        sets: { type: Type.INTEGER },
-                        reps: { type: Type.STRING },
-                        idealWeightKg: { type: Type.NUMBER },
-                        restSeconds: { type: Type.INTEGER },
-                        howTo: { type: Type.STRING },
-                        postureTip: { type: Type.STRING },
-                      },
-                      required: [
-                        'name',
-                        'muscleGroup',
-                        'sets',
-                        'reps',
-                        'idealWeightKg',
-                        'restSeconds',
-                        'howTo',
-                        'postureTip',
-                      ],
-                    },
-                  },
+                  name: { type: Type.STRING },
+                  muscleGroup: { type: Type.STRING },
+                  sets: { type: Type.INTEGER },
+                  reps: { type: Type.STRING },
+                  idealWeightKg: { type: Type.NUMBER },
+                  restSeconds: { type: Type.INTEGER },
+                  howTo: { type: Type.STRING },
+                  postureTip: { type: Type.STRING },
                 },
                 required: [
-                  'code',
-                  'title',
-                  'focus',
-                  'daySchedule',
-                  'notes',
-                  'coverKey',
-                  'estimatedMinutes',
-                  'difficulty',
-                  'exercises',
+                  'name',
+                  'muscleGroup',
+                  'sets',
+                  'reps',
+                  'idealWeightKg',
+                  'restSeconds',
+                  'howTo',
+                  'postureTip',
                 ],
               },
             },
           },
-          required: ['summary', 'adaptationNotes', 'workouts'],
+          required: [
+            'code',
+            'title',
+            'focus',
+            'daySchedule',
+            'notes',
+            'coverKey',
+            'estimatedMinutes',
+            'difficulty',
+            'exercises',
+          ],
         },
       },
-    });
+    },
+    required: ['summary', 'adaptationNotes', 'workouts'],
+  };
 
-    const rawText = (response.text || '').trim();
-    if (!rawText) {
+  const modelCandidates: { model: string; supportsThinkingLevel: boolean }[] = [
+    { model: 'gemini-4-hydrogen', supportsThinkingLevel: true },
+    { model: 'gemini-3.1-flash-lite', supportsThinkingLevel: true },
+    { model: 'gemini-2.5-flash', supportsThinkingLevel: false },
+  ];
+
+  const promptContents = `Monte o plano personalizado de treino para o seguinte perfil:\n${userContextLines.join('\n')}`;
+
+  try {
+    let responseText = '';
+    let lastError: unknown = null;
+
+    for (let i = 0; i < modelCandidates.length; i += 1) {
+      const candidate = modelCandidates[i];
+      try {
+        const response = await ai.models.generateContent({
+          model: candidate.model,
+          contents: promptContents,
+          config: {
+            systemInstruction,
+            ...(candidate.supportsThinkingLevel
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : {}),
+            responseMimeType: 'application/json',
+            responseSchema,
+          },
+        });
+        responseText = (response.text || '').trim();
+        lastError = null;
+        break;
+      } catch (candidateErr) {
+        lastError = candidateErr;
+        const errStatus = (candidateErr as { status?: number })?.status;
+        const errMsg = candidateErr instanceof Error ? candidateErr.message : String(candidateErr);
+        const isModelNotFound =
+          errStatus === 404 || errMsg.includes('NOT_FOUND') || errMsg.includes('is not found');
+        if (isModelNotFound && i < modelCandidates.length - 1) {
+          continue;
+        }
+        throw candidateErr;
+      }
+    }
+
+    if (lastError) {
+      throw lastError;
+    }
+
+    const cleanedText = responseText
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+
+    if (!cleanedText) {
       return {
         status: 502,
         body: {
@@ -340,7 +382,7 @@ export async function handleGenerateWorkoutRequest(
       };
     }
 
-    const parsed = JSON.parse(rawText) as {
+    const parsed = JSON.parse(cleanedText) as {
       summary?: unknown;
       adaptationNotes?: unknown;
       workouts?: unknown[];
@@ -406,28 +448,45 @@ export async function handleGenerateWorkoutRequest(
       },
     };
   } catch (err) {
+    const errStatus = (err as { status?: number })?.status;
     const msg = err instanceof Error ? err.message : String(err);
-    console.error('Gemini workout generation error:', msg);
-    if (msg.includes('API_KEY_INVALID') || msg.includes('PERMISSION_DENIED')) {
+    console.error('Gemini workout generation error:', errStatus || '', msg);
+
+    if (
+      errStatus === 401 ||
+      errStatus === 403 ||
+      msg.includes('API_KEY_INVALID') ||
+      msg.includes('API key not valid') ||
+      msg.includes('PERMISSION_DENIED')
+    ) {
       return {
         status: 502,
         body: {
-          error: 'Chave da API Gemini inválida ou sem permissão. Verifique a variável GEMINI_API_KEY no servidor.',
+          error:
+            'Chave da API Gemini inválida ou sem permissão. Confira o valor de GEMINI_API_KEY nas variáveis de ambiente do servidor (sem espaços extras).',
         },
       };
     }
-    if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
+    if (errStatus === 429 || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
       return {
         status: 429,
         body: {
-          error: 'Limite de requisições da IA atingido momentaneamente. Aguarde e tente novamente.',
+          error: 'Limite de requisições da chave Gemini atingido momentaneamente. Aguarde 1 minuto e tente novamente.',
+        },
+      };
+    }
+    if (errStatus === 404 || msg.includes('NOT_FOUND')) {
+      return {
+        status: 502,
+        body: {
+          error: 'Modelo Gemini indisponível para a chave configurada. Verifique se a Generative Language API está ativa na sua conta.',
         },
       };
     }
     return {
       status: 502,
       body: {
-        error: 'Não foi possível gerar o treino com IA agora. Tente novamente em instantes.',
+        error: `Não foi possível gerar o treino com IA agora (código ${errStatus || 'erro interno'}). Tente novamente em instantes.`,
       },
     };
   }
