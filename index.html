@@ -24,7 +24,47 @@
     />
   </head>
   <body class="bg-[#F6F7F8] text-[#111317] antialiased selection:bg-[#E14B1A]/15 selection:text-[#111317]">
-    <div id="root"></div>
+    <div id="root">
+      <div
+        id="forjafit-boot"
+        style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:'DM Sans',system-ui,-apple-system,sans-serif;background:#F6F7F8;color:#111317;"
+      >
+        <div style="max-width:420px;width:100%;text-align:center;">
+          <p style="font-family:'Outfit',system-ui,sans-serif;font-size:22px;font-weight:700;letter-spacing:-0.02em;margin:0;">
+            ForjaFit
+          </p>
+          <p id="forjafit-boot-status" style="font-size:13px;color:#52525B;margin:8px 0 0;">
+            Carregando aplicativo...
+          </p>
+          <div
+            id="forjafit-boot-help"
+            hidden
+            style="margin-top:20px;padding:16px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E4E7;text-align:left;font-size:13px;line-height:1.5;color:#3F3F46;"
+          >
+            <strong style="display:block;color:#111317;margin-bottom:6px;">
+              O aplicativo não pôde iniciar neste endereço
+            </strong>
+            <p style="margin:0 0 8px;">
+              Este site precisa ser publicado a partir da pasta compilada (<code>dist/</code>).
+            </p>
+            <p style="margin:0;">
+              No GitHub Pages, abra <strong>Settings → Pages → Build and deployment</strong> e selecione
+              <strong>GitHub Actions</strong> em vez de <em>Deploy from a branch</em>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.setTimeout(function () {
+        if (!window.__FORJAFIT_MOUNTED__) {
+          var statusEl = document.getElementById('forjafit-boot-status');
+          var helpEl = document.getElementById('forjafit-boot-help');
+          if (statusEl) statusEl.textContent = 'Não foi possível carregar os scripts do aplicativo.';
+          if (helpEl) helpEl.hidden = false;
+        }
+      }, 4500);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
