@@ -27,17 +27,30 @@ export default async (request: Request): Promise<Response> => {
     );
   }
 
-  const result = await handleGenerateWorkoutRequest(
-    request.headers.get('authorization'),
-    parsedBody,
-  );
+  try {
+    const result = await handleGenerateWorkoutRequest(
+      request.headers.get('authorization'),
+      parsedBody,
+    );
 
-  return Response.json(result.body, {
-    status: result.status,
-    headers: {
-      'Cache-Control': 'no-store',
-    },
-  });
+    return Response.json(result.body, {
+      status: result.status,
+      headers: {
+        'Cache-Control': 'no-store',
+      },
+    });
+  } catch (err) {
+    console.error('Unhandled generate-workout function error:', err);
+    return Response.json(
+      { error: 'Erro interno ao gerar o treino. Tente novamente em instantes.' },
+      {
+        status: 500,
+        headers: {
+          'Cache-Control': 'no-store',
+        },
+      },
+    );
+  }
 };
 
 export const config = {

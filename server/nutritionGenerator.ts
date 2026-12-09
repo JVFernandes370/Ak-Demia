@@ -1,5 +1,9 @@
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { Type } from '@google/genai';
 import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
+import {
+  formatGeminiErrorResponse,
+  generateStructuredJsonWithFallback,
+} from './geminiClient.ts';
 
 const VALID_GOALS = new Set([
   'hipertrofia',
@@ -308,15 +312,6 @@ export async function handleGenerateNutritionRequest(
     userContextLines.push('Comorbidades ou condições de saúde: Nenhuma relatada.');
   }
 
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-
   const systemInstruction = [
     'Você é um especialista em Nutrição Esportiva e Educação Alimentar escrevendo em Português do Brasil claro, acolhedor e profissional.',
     'Baseie rigorosamente suas recomendações no Guia Alimentar para a População Brasileira (Ministério da Saúde) — priorizando alimentos in natura e minimamente processados, combinações tradicionais brasileiras como arroz, feijão, carnes magras, ovos, frutas, legumes, verduras e raízes, evitando alimentos ultraprocessados — e nas diretrizes científicas de nutrição esportiva e educação física (SBMEE, ISSN, ACSM).',
@@ -449,49 +444,15 @@ export async function handleGenerateNutritionRequest(
     ],
   };
 
-  const modelCandidates: { model: string; thinkingLevel: ThinkingLevel }[] = [
-    { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
-    { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
-  ];
-
   const promptContents = `Monte um cardápio e plano nutricional completo, objetivo, prático e brasileiro (respostas concisas e diretas) para o seguinte perfil:\n${userContextLines.join('\n')}`;
 
   try {
-    let responseText = '';
-    let lastError: unknown = null;
-
-    for (let i = 0; i < modelCandidates.length; i += 1) {
-      const candidate = modelCandidates[i];
-      try {
-        const response = await ai.models.generateContent({
-          model: candidate.model,
-          contents: promptContents,
-          config: {
-            systemInstruction,
-            thinkingConfig: { thinkingLevel: candidate.thinkingLevel },
-            responseMimeType: 'application/json',
-            responseSchema,
-          },
-        });
-        responseText = (response.text || '').trim();
-        lastError = null;
-        break;
-      } catch (candidateErr) {
-        lastError = candidateErr;
-        const errStatus = (candidateErr as { status?: number })?.status;
-        const errMsg = candidateErr instanceof Error ? candidateErr.message : String(candidateErr);
-        const isModelNotFound =
-          errStatus === 404 || errMsg.includes('NOT_FOUND') || errMsg.includes('is not found');
-        if (isModelNotFound && i < modelCandidates.length - 1) {
-          continue;
-        }
-        throw candidateErr;
-      }
-    }
-
-    if (lastError) {
-      throw lastError;
-    }
+    const responseText = await generateStructuredJsonWithFallback({
+      apiKey,
+      systemInstruction,
+      promptContents,
+      responseSchema,
+    });
 
     const cleanedText = responseText
       .replace(/^```(?:json)?\s*/i, '')
@@ -654,46 +615,6 @@ export async function handleGenerateNutritionRequest(
       },
     };
   } catch (err) {
-    const errStatus = (err as { status?: number })?.status;
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error('Gemini nutrition generation error:', errStatus || '', msg);
-
-    if (
-      errStatus === 401 ||
-      errStatus === 403 ||
-      msg.includes('API_KEY_INVALID') ||
-      msg.includes('API key not valid') ||
-      msg.includes('PERMISSION_DENIED')
-    ) {
-      return {
-        status: 502,
-        body: {
-          error:
-            'Chave da API Gemini inválida ou sem permissão. Confira o valor de GEMINI_API_KEY nas variáveis de ambiente do servidor.',
-        },
-      };
-    }
-    if (errStatus === 429 || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
-      return {
-        status: 429,
-        body: {
-          error: 'Limite de requisições da chave Gemini atingido momentaneamente. Aguarde 1 minuto e tente novamente.',
-        },
-      };
-    }
-    if (errStatus === 404 || msg.includes('NOT_FOUND')) {
-      return {
-        status: 502,
-        body: {
-          error: 'Modelo Gemini indisponível para a chave configurada. Verifique se a Generative Language API está ativa.',
-        },
-      };
-    }
-    return {
-      status: 502,
-      body: {
-        error: `Não foi possível gerar o plano nutricional agora (código ${errStatus || 'erro interno'}). Tente novamente em instantes.`,
-      },
-    };
+    return formatGeminiErrorResponse(err, 'o plano nutricional');
   }
 }

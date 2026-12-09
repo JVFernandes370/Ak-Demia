@@ -1,5 +1,9 @@
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { Type } from '@google/genai';
 import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
+import {
+  formatGeminiErrorResponse,
+  generateStructuredJsonWithFallback,
+} from './geminiClient.ts';
 
 const VALID_GOALS = new Set([
   'hipertrofia',
@@ -235,15 +239,6 @@ export async function handleGenerateWorkoutRequest(
     userContextLines.push('Comorbidades ou lesões: Nenhuma relatada.');
   }
 
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-
   const systemInstruction = [
     'Você é um Personal Trainer e Educador Físico especialista em prescrição de treinamento resistido e reabilitação preventiva, escrevendo em Português do Brasil claro e direto.',
     'Monte um plano de treinos dividido em fichas rotativas (ex.: A, B, C...) para o aluno alternar a cada dia sem repetir o mesmo grupamento muscular em dias seguidos.',
@@ -321,52 +316,15 @@ export async function handleGenerateWorkoutRequest(
     required: ['summary', 'adaptationNotes', 'workouts'],
   };
 
-  const modelCandidates: { model: string; supportsThinkingLevel: boolean }[] = [
-    { model: 'gemini-4-hydrogen', supportsThinkingLevel: true },
-    { model: 'gemini-3.1-flash-lite', supportsThinkingLevel: true },
-    { model: 'gemini-2.5-flash', supportsThinkingLevel: false },
-  ];
-
   const promptContents = `Monte o plano personalizado de treino para o seguinte perfil:\n${userContextLines.join('\n')}`;
 
   try {
-    let responseText = '';
-    let lastError: unknown = null;
-
-    for (let i = 0; i < modelCandidates.length; i += 1) {
-      const candidate = modelCandidates[i];
-      try {
-        const response = await ai.models.generateContent({
-          model: candidate.model,
-          contents: promptContents,
-          config: {
-            systemInstruction,
-            ...(candidate.supportsThinkingLevel
-              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-              : {}),
-            responseMimeType: 'application/json',
-            responseSchema,
-          },
-        });
-        responseText = (response.text || '').trim();
-        lastError = null;
-        break;
-      } catch (candidateErr) {
-        lastError = candidateErr;
-        const errStatus = (candidateErr as { status?: number })?.status;
-        const errMsg = candidateErr instanceof Error ? candidateErr.message : String(candidateErr);
-        const isModelNotFound =
-          errStatus === 404 || errMsg.includes('NOT_FOUND') || errMsg.includes('is not found');
-        if (isModelNotFound && i < modelCandidates.length - 1) {
-          continue;
-        }
-        throw candidateErr;
-      }
-    }
-
-    if (lastError) {
-      throw lastError;
-    }
+    const responseText = await generateStructuredJsonWithFallback({
+      apiKey,
+      systemInstruction,
+      promptContents,
+      responseSchema,
+    });
 
     const cleanedText = responseText
       .replace(/^```(?:json)?\s*/i, '')
@@ -448,46 +406,6 @@ export async function handleGenerateWorkoutRequest(
       },
     };
   } catch (err) {
-    const errStatus = (err as { status?: number })?.status;
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error('Gemini workout generation error:', errStatus || '', msg);
-
-    if (
-      errStatus === 401 ||
-      errStatus === 403 ||
-      msg.includes('API_KEY_INVALID') ||
-      msg.includes('API key not valid') ||
-      msg.includes('PERMISSION_DENIED')
-    ) {
-      return {
-        status: 502,
-        body: {
-          error:
-            'Chave da API Gemini inválida ou sem permissão. Confira o valor de GEMINI_API_KEY nas variáveis de ambiente do servidor (sem espaços extras).',
-        },
-      };
-    }
-    if (errStatus === 429 || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
-      return {
-        status: 429,
-        body: {
-          error: 'Limite de requisições da chave Gemini atingido momentaneamente. Aguarde 1 minuto e tente novamente.',
-        },
-      };
-    }
-    if (errStatus === 404 || msg.includes('NOT_FOUND')) {
-      return {
-        status: 502,
-        body: {
-          error: 'Modelo Gemini indisponível para a chave configurada. Verifique se a Generative Language API está ativa na sua conta.',
-        },
-      };
-    }
-    return {
-      status: 502,
-      body: {
-        error: `Não foi possível gerar o treino com IA agora (código ${errStatus || 'erro interno'}). Tente novamente em instantes.`,
-      },
-    };
+    return formatGeminiErrorResponse(err, 'o treino com IA');
   }
 }
