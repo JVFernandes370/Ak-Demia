@@ -5,6 +5,16 @@
 [build.environment]
   NODE_VERSION = "22"
 
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  included_files = ["firebase-applet-config.json"]
+
+[[redirects]]
+  from = "/api/ai/generate-workout"
+  to = "/.netlify/functions/generate-workout"
+  status = 200
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
