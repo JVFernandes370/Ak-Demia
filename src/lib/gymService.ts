@@ -16,12 +16,19 @@ import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import {
   BLUEPRINT_LIMITS,
+  type AthleteProfile,
   type BodyMetric,
   type DifficultyLevel,
   type FeelingType,
+  type Friendship,
   type GeneratedWorkoutDraft,
   type GoalType,
   type ReassessmentMonths,
+  type SeasonInfo,
+  type SeasonLeaderboardEntry,
+  type SeasonLevelDef,
+  type SeasonLevelNumber,
+  type SeasonProgressInfo,
   type UserProfile,
   type WorkoutCoverKey,
   type WorkoutExercise,
@@ -872,3 +879,802 @@ export function computeReassessmentStatus(
     daysUntilNext,
   };
 }
+
+export interface CycleProgressInfo {
+  previousTotalWorkouts: number;
+  newTotalWorkouts: number;
+  cycleCodes: string[];
+  completedCodesInCycle: string[];
+  justCompletedCycle: boolean;
+  completedCyclesCount: number;
+  celebrationTier: 0 | 1 | 2 | 3 | 4 | 5;
+}
+
+export function computeCycleProgress(
+  workouts: WorkoutPlan[],
+  existingLogs: WorkoutLog[],
+  justLogged: {
+    logId: string;
+    workoutId: string;
+    workoutCode: string;
+    dateKey: string;
+  },
+): CycleProgressInfo {
+  const canonical = [...workouts].sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
+  const cycleCodes =
+    canonical.length > 0
+      ? canonical.map((w) => w.code.toUpperCase())
+      : [justLogged.workoutCode.toUpperCase()];
+
+  const uniqueCycleCodes = Array.from(new Set(cycleCodes));
+  const cycleLength = Math.max(1, uniqueCycleCodes.length);
+
+  // Deduplicate in case Firestore local cache already emitted the just-created log
+  const priorLogs = existingLogs.filter((l) => l.id !== justLogged.logId);
+  const previousTotalWorkouts = priorLogs.length;
+  const newTotalWorkouts = previousTotalWorkouts + 1;
+
+  // Sort prior logs chronologically (oldest -> newest)
+  const chronologicalPrior = [...priorLogs].sort((a, b) => {
+    const cmp = a.dateKey.localeCompare(b.dateKey);
+    if (cmp !== 0) return cmp;
+    return (a.createdAt?.seconds ?? 0) - (b.createdAt?.seconds ?? 0);
+  });
+
+  const allEvents = [
+    ...chronologicalPrior.map((l) => l.workoutCode.toUpperCase()),
+    justLogged.workoutCode.toUpperCase(),
+  ];
+
+  const validCodeSet = new Set(uniqueCycleCodes);
+  let completedCyclesCount = 0;
+  let seen = new Set<string>();
+  let justCompletedCycle = false;
+
+  if (cycleLength === 1) {
+    // Single-workout program: award a full cycle celebration every 3 completed sessions
+    completedCyclesCount = Math.floor(newTotalWorkouts / 3);
+    justCompletedCycle = newTotalWorkouts % 3 === 0;
+    seen = new Set(uniqueCycleCodes);
+  } else {
+    allEvents.forEach((code, idx) => {
+      const isLast = idx === allEvents.length - 1;
+      if (validCodeSet.has(code)) {
+        seen.add(code);
+      }
+      if (seen.size >= cycleLength) {
+        completedCyclesCount += 1;
+        if (isLast) {
+          justCompletedCycle = true;
+        } else {
+          seen = new Set<string>();
+        }
+      }
+    });
+  }
+
+  const celebrationTier: 0 | 1 | 2 | 3 | 4 | 5 = justCompletedCycle
+    ? (Math.min(5, Math.max(1, completedCyclesCount)) as 1 | 2 | 3 | 4 | 5)
+    : 0;
+
+  return {
+    previousTotalWorkouts,
+    newTotalWorkouts,
+    cycleCodes: uniqueCycleCodes,
+    completedCodesInCycle: Array.from(seen),
+    justCompletedCycle,
+    completedCyclesCount,
+    celebrationTier,
+  };
+}
+
+export const MILESTONE_STEP = 10;
+
+export const SEASON_LEVELS: readonly SeasonLevelDef[] = [
+  {
+    level: 1,
+    name: 'Iniciante',
+    shortTitle: 'Nível 1',
+    minWorkouts: 0,
+    maxWorkouts: 10,
+    rangeLabel: '1 a 10 treinos',
+    accentHex: '#D94618',
+  },
+  {
+    level: 2,
+    name: 'Intermediário',
+    shortTitle: 'Nível 2',
+    minWorkouts: 11,
+    maxWorkouts: 25,
+    rangeLabel: '11 a 25 treinos',
+    accentHex: '#0D9488',
+  },
+  {
+    level: 3,
+    name: 'Consistente',
+    shortTitle: 'Nível 3',
+    minWorkouts: 26,
+    maxWorkouts: 45,
+    rangeLabel: '26 a 45 treinos',
+    accentHex: '#0284C7',
+  },
+  {
+    level: 4,
+    name: 'Avançado',
+    shortTitle: 'Nível 4',
+    minWorkouts: 46,
+    maxWorkouts: 65,
+    rangeLabel: '46 a 65 treinos',
+    accentHex: '#7C3AED',
+  },
+  {
+    level: 5,
+    name: 'Atleta',
+    shortTitle: 'Nível 5',
+    minWorkouts: 66,
+    maxWorkouts: 85,
+    rangeLabel: '66 a 85 treinos',
+    accentHex: '#E11D48',
+  },
+  {
+    level: 6,
+    name: 'Elite',
+    shortTitle: 'Nível 6',
+    minWorkouts: 86,
+    maxWorkouts: 105,
+    rangeLabel: '86 a 105 treinos',
+    accentHex: '#EA580C',
+  },
+  {
+    level: 7,
+    name: 'Mestre de Ferro',
+    shortTitle: 'Nível 7',
+    minWorkouts: 106,
+    maxWorkouts: 125,
+    rangeLabel: '106 a 125 treinos',
+    accentHex: '#D97706',
+  },
+  {
+    level: 8,
+    name: 'Lendário da Temporada',
+    shortTitle: 'Nível 8',
+    minWorkouts: 126,
+    maxWorkouts: null,
+    rangeLabel: '126+ treinos',
+    accentHex: '#EAB308',
+  },
+] as const;
+
+export function getSeasonLevelForWorkouts(workoutCount: number): SeasonLevelDef {
+  const safe = Math.max(0, Math.floor(workoutCount));
+  for (let i = SEASON_LEVELS.length - 1; i >= 0; i -= 1) {
+    if (safe >= SEASON_LEVELS[i].minWorkouts) {
+      return SEASON_LEVELS[i];
+    }
+  }
+  return SEASON_LEVELS[0];
+}
+
+export function getSeasonLevelByNumber(levelNumber: SeasonLevelNumber): SeasonLevelDef {
+  return SEASON_LEVELS.find((item) => item.level === levelNumber) || SEASON_LEVELS[0];
+}
+
+export function getCurrentSeasonInfo(referenceDate = new Date()): SeasonInfo {
+  const year = referenceDate.getFullYear();
+  const month = referenceDate.getMonth(); // 0..11
+  const semester: 1 | 2 = month < 6 ? 1 : 2;
+  const id = `${year}-S${semester}`;
+
+  const startDate = semester === 1 ? new Date(year, 0, 1) : new Date(year, 6, 1);
+  const endDate = semester === 1 ? new Date(year, 5, 30) : new Date(year, 11, 31);
+  const todayMidnight = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate(),
+  );
+
+  const msPerDay = 1000 * 60 * 60 * 24;
+  const totalSeasonDays = Math.round((endDate.getTime() - startDate.getTime()) / msPerDay) + 1;
+  const daysElapsed = Math.max(
+    1,
+    Math.min(totalSeasonDays, Math.round((todayMidnight.getTime() - startDate.getTime()) / msPerDay) + 1),
+  );
+  const daysRemaining = Math.max(
+    1,
+    Math.round((endDate.getTime() - todayMidnight.getTime()) / msPerDay) + 1,
+  );
+  const seasonElapsedPct = Math.min(100, Math.max(1, Math.round((daysElapsed / totalSeasonDays) * 100)));
+
+  return {
+    id,
+    semester,
+    year,
+    label: `Temporada ${semester} · ${year}`,
+    rangeLabel: semester === 1 ? `Jan–Jun ${year}` : `Jul–Dez ${year}`,
+    startDateKey: semester === 1 ? `${year}-01-01` : `${year}-07-01`,
+    endDateKey: semester === 1 ? `${year}-06-30` : `${year}-12-31`,
+    nextResetDateLabel: semester === 1 ? `01/07/${year}` : `01/01/${year + 1}`,
+    daysRemaining,
+    totalSeasonDays,
+    seasonElapsedPct,
+  };
+}
+
+export function computeSeasonProgress(
+  workouts: WorkoutPlan[],
+  logs: WorkoutLog[],
+  justLogged?: {
+    logId: string;
+    workoutId: string;
+    workoutCode: string;
+    dateKey: string;
+    totalVolumeKg?: number;
+  },
+): SeasonProgressInfo {
+  const season = getCurrentSeasonInfo();
+
+  // Filter logs to the active 6-month season so levels & leaderboard reset automatically every 6 months
+  const inSeasonLogs = logs.filter(
+    (l) => l.dateKey >= season.startDateKey && l.dateKey <= season.endDateKey,
+  );
+
+  const priorSeasonLogs = justLogged
+    ? inSeasonLogs.filter((l) => l.id !== justLogged.logId)
+    : inSeasonLogs;
+
+  const isJustLoggedInSeason = Boolean(
+    justLogged &&
+      justLogged.dateKey >= season.startDateKey &&
+      justLogged.dateKey <= season.endDateKey,
+  );
+
+  const previousSeasonWorkouts = justLogged
+    ? priorSeasonLogs.length
+    : Math.max(0, inSeasonLogs.length - 1);
+  const seasonWorkouts = justLogged
+    ? priorSeasonLogs.length + (isJustLoggedInSeason ? 1 : 0)
+    : inSeasonLogs.length;
+
+  const seasonVolumeKg =
+    priorSeasonLogs.reduce((acc, l) => acc + (l.totalVolumeKg || 0), 0) +
+    (isJustLoggedInSeason ? justLogged?.totalVolumeKg || 0 : 0);
+
+  const currentLevel = getSeasonLevelForWorkouts(seasonWorkouts);
+  const previousLevel = getSeasonLevelForWorkouts(
+    justLogged ? previousSeasonWorkouts : seasonWorkouts,
+  );
+  const nextLevel =
+    SEASON_LEVELS.find((lvl) => lvl.level === ((currentLevel.level + 1) as SeasonLevelNumber)) ||
+    null;
+
+  const leveledUp = Boolean(justLogged && currentLevel.level > previousLevel.level);
+  const workoutsToNextLevel = nextLevel ? Math.max(0, nextLevel.minWorkouts - seasonWorkouts) : 0;
+
+  let levelProgressPct = 100;
+  if (nextLevel) {
+    const floor = currentLevel.level === 1 ? 0 : currentLevel.minWorkouts - 1;
+    const span = Math.max(1, nextLevel.minWorkouts - floor);
+    const doneInLevel = Math.max(0, seasonWorkouts - floor);
+    levelProgressPct = Math.min(100, Math.round((doneInLevel / span) * 100));
+  }
+
+  // 10-workout milestone tracker (10, 20, 30, 40...)
+  const milestonesHit = Math.floor(seasonWorkouts / MILESTONE_STEP);
+  const justHitMilestone = Boolean(
+    seasonWorkouts > 0 && seasonWorkouts % MILESTONE_STEP === 0,
+  );
+  const achievedMilestoneNumber = justHitMilestone ? seasonWorkouts : null;
+  const milestoneProgress = seasonWorkouts % MILESTONE_STEP;
+  const currentMilestoneTarget = (milestonesHit + 1) * MILESTONE_STEP;
+  const workoutsToNextMilestone = MILESTONE_STEP - milestoneProgress;
+
+  // Cycle tracking scoped to the current 6-month season
+  const canonical = [...workouts].sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
+  const rawCodes =
+    canonical.length > 0
+      ? canonical.map((w) => w.code.toUpperCase())
+      : justLogged
+        ? [justLogged.workoutCode.toUpperCase()]
+        : [];
+  const cycleCodes = Array.from(new Set(rawCodes));
+  const cycleLength = Math.max(1, cycleCodes.length);
+
+  const chronologicalPrior = [...priorSeasonLogs].sort((a, b) => {
+    const cmp = a.dateKey.localeCompare(b.dateKey);
+    if (cmp !== 0) return cmp;
+    return (a.createdAt?.seconds ?? 0) - (b.createdAt?.seconds ?? 0);
+  });
+
+  const allEvents = [
+    ...chronologicalPrior.map((l) => l.workoutCode.toUpperCase()),
+    ...(isJustLoggedInSeason && justLogged ? [justLogged.workoutCode.toUpperCase()] : []),
+  ];
+
+  const validCodeSet = new Set(cycleCodes);
+  let completedCyclesInSeason = 0;
+  let seen = new Set<string>();
+  let justCompletedCycle = false;
+
+  if (cycleCodes.length > 0) {
+    if (cycleLength === 1) {
+      completedCyclesInSeason = Math.floor(allEvents.length / 3);
+      justCompletedCycle = Boolean(justLogged && allEvents.length > 0 && allEvents.length % 3 === 0);
+      if (allEvents.length > 0) seen = new Set(cycleCodes);
+    } else {
+      allEvents.forEach((code, idx) => {
+        const isLast = idx === allEvents.length - 1;
+        if (validCodeSet.has(code)) {
+          seen.add(code);
+        }
+        if (seen.size >= cycleLength) {
+          completedCyclesInSeason += 1;
+          if (justLogged && isLast) {
+            justCompletedCycle = true;
+          } else {
+            seen = new Set<string>();
+          }
+        }
+      });
+    }
+  }
+
+  return {
+    season,
+    previousSeasonWorkouts,
+    seasonWorkouts,
+    seasonVolumeKg,
+    currentLevel,
+    previousLevel,
+    nextLevel,
+    leveledUp,
+    workoutsToNextLevel,
+    levelProgressPct,
+    milestoneStep: MILESTONE_STEP,
+    milestonesHit,
+    currentMilestoneTarget,
+    milestoneProgress,
+    workoutsToNextMilestone,
+    justHitMilestone,
+    achievedMilestoneNumber,
+    cycleCodes,
+    completedCodesInCycle: Array.from(seen),
+    justCompletedCycle,
+    completedCyclesInSeason,
+  };
+}
+
+export function sortLeaderboardEntries(entries: SeasonLeaderboardEntry[]): SeasonLeaderboardEntry[] {
+  return [...entries].sort((a, b) => {
+    if (b.seasonWorkouts !== a.seasonWorkouts) return b.seasonWorkouts - a.seasonWorkouts;
+    if (b.currentStreakDays !== a.currentStreakDays) return b.currentStreakDays - a.currentStreakDays;
+    if (b.totalVolumeKg !== a.totalVolumeKg) return b.totalVolumeKg - a.totalVolumeKg;
+    return a.displayName.localeCompare(b.displayName, 'pt-BR');
+  });
+}
+
+export async function syncSeasonLeaderboardEntry(
+  uid: string,
+  input: {
+    seasonId: string;
+    displayName: string;
+    seasonWorkouts: number;
+    currentStreakDays: number;
+    totalVolumeKg: number;
+    levelNumber: SeasonLevelNumber;
+    levelName: string;
+    milestonesHit: number;
+    completedCycles: number;
+    isPublic: boolean;
+  },
+): Promise<void> {
+  const entryId = `${input.seasonId}_${uid}`;
+  const path = `seasonLeaderboard/${entryId}`;
+  try {
+    await setDoc(doc(db, 'seasonLeaderboard', entryId), {
+      ownerId: uid,
+      seasonId: input.seasonId,
+      displayName: clampString(input.displayName, BLUEPRINT_LIMITS.seasonDisplayNameMax, 'Atleta'),
+      seasonWorkouts: Math.round(clampNumber(input.seasonWorkouts, 0, 500, 0)),
+      currentStreakDays: Math.round(clampNumber(input.currentStreakDays, 0, 366, 0)),
+      totalVolumeKg: Number(clampNumber(input.totalVolumeKg, 0, 50000000, 0).toFixed(1)),
+      levelNumber: Math.round(clampNumber(input.levelNumber, 1, 8, 1)),
+      levelName: clampString(input.levelName, 40, 'Iniciante'),
+      milestonesHit: Math.round(clampNumber(input.milestonesHit, 0, 60, 0)),
+      completedCycles: Math.round(clampNumber(input.completedCycles, 0, 200, 0)),
+      isPublic: Boolean(input.isPublic),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export interface AthleteClassInfo {
+  title: string;
+  tierName: string;
+  accentHex: string;
+}
+
+export function getAthleteClassForLevel(level: SeasonLevelNumber): AthleteClassInfo {
+  switch (level) {
+    case 1:
+      return { title: 'Bronze I', tierName: 'Classe Bronze', accentHex: '#CD7F32' };
+    case 2:
+      return { title: 'Bronze II', tierName: 'Classe Bronze', accentHex: '#D97706' };
+    case 3:
+      return { title: 'Prata I', tierName: 'Classe Prata', accentHex: '#94A3B8' };
+    case 4:
+      return { title: 'Prata II', tierName: 'Classe Prata', accentHex: '#CBD5E1' };
+    case 5:
+      return { title: 'Ouro I', tierName: 'Classe Ouro', accentHex: '#F59E0B' };
+    case 6:
+      return { title: 'Ouro II', tierName: 'Classe Ouro', accentHex: '#FBBF24' };
+    case 7:
+      return { title: 'Platina', tierName: 'Classe Platina', accentHex: '#38BDF8' };
+    case 8:
+    default:
+      return { title: 'Diamante', tierName: 'Classe Diamante', accentHex: '#FACC15' };
+  }
+}
+
+export type MedalIconKey =
+  | 'flame'
+  | 'target'
+  | 'trophy'
+  | 'shield'
+  | 'zap'
+  | 'award'
+  | 'crown'
+  | 'dumbbell';
+
+export interface AthleteMedal {
+  id: string;
+  title: string;
+  description: string;
+  unlocked: boolean;
+  progressLabel: string;
+  accentHex: string;
+  iconKey: MedalIconKey;
+}
+
+export interface AthleteAchievements {
+  athleteClass: AthleteClassInfo;
+  bestStreakDays: number;
+  lifetimeMilestones: number;
+  trophiesCount: number;
+  medals: AthleteMedal[];
+  unlockedMedalsCount: number;
+}
+
+function computeBestStreakDays(trainedDateSet: Set<string>): number {
+  if (trainedDateSet.size === 0) return 0;
+  const sorted = Array.from(trainedDateSet).sort();
+  let best = 1;
+  let current = 1;
+
+  for (let i = 1; i < sorted.length; i += 1) {
+    const [py, pm, pd] = sorted[i - 1].split('-').map(Number);
+    const [cy, cm, cd] = sorted[i].split('-').map(Number);
+    const prevDate = new Date(py, (pm || 1) - 1, pd || 1);
+    const currDate = new Date(cy, (cm || 1) - 1, cd || 1);
+    const diffDays = Math.round((currDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays === 1) {
+      current += 1;
+      if (current > best) best = current;
+    } else if (diffDays > 1) {
+      current = 1;
+    }
+  }
+  return best;
+}
+
+export function computeAthleteAchievements(
+  stats: TrainingStats,
+  seasonProgress: SeasonProgressInfo,
+  myRankPosition: number | null,
+): AthleteAchievements {
+  const athleteClass = getAthleteClassForLevel(seasonProgress.currentLevel.level);
+  const bestStreakDays = Math.max(
+    stats.currentStreakDays,
+    computeBestStreakDays(stats.trainedDateSet),
+  );
+  const lifetimeMilestones = Math.floor(stats.totalSessions / MILESTONE_STEP);
+  const podiumBonus = myRankPosition !== null && myRankPosition <= 3 && seasonProgress.seasonWorkouts > 0 ? 1 : 0;
+  const levelTrophies = Math.max(0, seasonProgress.currentLevel.level - 1);
+  const trophiesCount =
+    seasonProgress.completedCyclesInSeason +
+    lifetimeMilestones +
+    levelTrophies +
+    podiumBonus;
+
+  const volumeTons = stats.totalVolumeKg / 1000;
+
+  const medals: AthleteMedal[] = [
+    {
+      id: 'first-workout',
+      title: 'Primeiro Passo',
+      description: 'Conclua seu primeiro treino registrado.',
+      unlocked: stats.totalSessions >= 1,
+      progressLabel: `${Math.min(1, stats.totalSessions)}/1 treino`,
+      accentHex: '#D94618',
+      iconKey: 'flame',
+    },
+    {
+      id: 'streak-3',
+      title: 'Chama Acesa',
+      description: 'Complete 3 dias seguidos de treino.',
+      unlocked: bestStreakDays >= 3,
+      progressLabel: `${Math.min(3, bestStreakDays)}/3 dias seguidos`,
+      accentHex: '#EA580C',
+      iconKey: 'zap',
+    },
+    {
+      id: 'weekly-goal',
+      title: 'Semana Cumprida',
+      description: 'Bata sua meta semanal de dias treinados.',
+      unlocked: stats.weekDaysTrained >= stats.weeklyGoalDays,
+      progressLabel: `${Math.min(stats.weeklyGoalDays, stats.weekDaysTrained)}/${stats.weeklyGoalDays} dias na semana`,
+      accentHex: '#0D9488',
+      iconKey: 'shield',
+    },
+    {
+      id: 'milestone-10',
+      title: 'Meta de 10',
+      description: 'Atinja sua primeira meta de 10 treinos.',
+      unlocked: stats.totalSessions >= 10,
+      progressLabel: `${Math.min(10, stats.totalSessions)}/10 treinos`,
+      accentHex: '#0284C7',
+      iconKey: 'target',
+    },
+    {
+      id: 'full-cycle',
+      title: 'Ficha Fechada',
+      description: 'Complete um ciclo inteiro da sua ficha na temporada.',
+      unlocked: seasonProgress.completedCyclesInSeason >= 1,
+      progressLabel: `${Math.min(1, seasonProgress.completedCyclesInSeason)}/1 ficha completa`,
+      accentHex: '#7C3AED',
+      iconKey: 'award',
+    },
+    {
+      id: 'streak-7',
+      title: 'Sequência de Ferro',
+      description: 'Mantenha 7 dias consecutivos treinando.',
+      unlocked: bestStreakDays >= 7,
+      progressLabel: `${Math.min(7, bestStreakDays)}/7 dias seguidos`,
+      accentHex: '#E11D48',
+      iconKey: 'flame',
+    },
+    {
+      id: 'volume-10t',
+      title: 'Força em Toneladas',
+      description: 'Acumule 10 toneladas de carga movimentada.',
+      unlocked: stats.totalVolumeKg >= 10000,
+      progressLabel: `${Math.min(10, Number(volumeTons.toFixed(1)))}t/10t`,
+      accentHex: '#D97706',
+      iconKey: 'dumbbell',
+    },
+    {
+      id: 'workouts-25',
+      title: 'Ritmo Consistente',
+      description: 'Alcance 25 treinos concluídos no histórico.',
+      unlocked: stats.totalSessions >= 25,
+      progressLabel: `${Math.min(25, stats.totalSessions)}/25 treinos`,
+      accentHex: '#0D9488',
+      iconKey: 'trophy',
+    },
+    {
+      id: 'workouts-50',
+      title: 'Meio Centenário',
+      description: 'Complete 50 sessões de treino registradas.',
+      unlocked: stats.totalSessions >= 50,
+      progressLabel: `${Math.min(50, stats.totalSessions)}/50 treinos`,
+      accentHex: '#F59E0B',
+      iconKey: 'trophy',
+    },
+    {
+      id: 'season-elite',
+      title: 'Elite da Temporada',
+      description: 'Alcance o Nível 6 (Elite) no semestre atual.',
+      unlocked: seasonProgress.currentLevel.level >= 6,
+      progressLabel: `Nível ${seasonProgress.currentLevel.level}/6`,
+      accentHex: '#EAB308',
+      iconKey: 'crown',
+    },
+  ];
+
+  const unlockedMedalsCount = medals.filter((m) => m.unlocked).length;
+
+  return {
+    athleteClass,
+    bestStreakDays,
+    lifetimeMilestones,
+    trophiesCount,
+    medals,
+    unlockedMedalsCount,
+  };
+}
+
+// --- Friends & Social Athlete Profile Service (Zero PII) ---
+
+export function deriveFriendCode(uid: string): string {
+  // Deterministic 8-char uppercase alphanumeric code ("FF" + 6 unambiguous chars)
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  let h1 = 2166136261;
+  let h2 = 16777619;
+  for (let i = 0; i < uid.length; i += 1) {
+    const code = uid.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 16777619);
+    h2 = Math.imul(h2 ^ (code + i * 31), 2246822519);
+  }
+  const unsigned1 = h1 >>> 0;
+  const unsigned2 = h2 >>> 0;
+  let out = 'FF';
+  let seed = unsigned1;
+  for (let i = 0; i < 3; i += 1) {
+    out += alphabet[seed % alphabet.length];
+    seed = Math.floor(seed / alphabet.length);
+  }
+  seed = unsigned2;
+  for (let i = 0; i < 3; i += 1) {
+    out += alphabet[seed % alphabet.length];
+    seed = Math.floor(seed / alphabet.length);
+  }
+  return out;
+}
+
+export function normalizeFriendCode(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+}
+
+export function buildFriendshipId(uidA: string, uidB: string): { id: string; userIds: [string, string] } {
+  const userIds: [string, string] = uidA < uidB ? [uidA, uidB] : [uidB, uidA];
+  return {
+    id: `${userIds[0]}_${userIds[1]}`,
+    userIds,
+  };
+}
+
+export async function syncAthleteProfile(
+  uid: string,
+  input: {
+    friendCode: string;
+    displayName: string;
+    levelNumber: SeasonLevelNumber;
+    levelName: string;
+    seasonWorkouts: number;
+    totalDaysTrained: number;
+    currentStreakDays: number;
+    trophiesCount: number;
+    acceptsFriendRequests: boolean;
+  },
+): Promise<void> {
+  const path = `athleteProfiles/${uid}`;
+  const cleanCode = normalizeFriendCode(input.friendCode || deriveFriendCode(uid));
+  const safeCode = cleanCode.length >= 6 ? cleanCode : deriveFriendCode(uid);
+  try {
+    await setDoc(doc(db, 'athleteProfiles', uid), {
+      ownerId: uid,
+      friendCode: safeCode,
+      displayName: clampString(input.displayName, BLUEPRINT_LIMITS.seasonDisplayNameMax, 'Atleta'),
+      levelNumber: Math.round(clampNumber(input.levelNumber, 1, 8, 1)),
+      levelName: clampString(input.levelName, 40, 'Iniciante'),
+      seasonWorkouts: Math.round(clampNumber(input.seasonWorkouts, 0, 500, 0)),
+      totalDaysTrained: Math.round(clampNumber(input.totalDaysTrained, 0, 5000, 0)),
+      currentStreakDays: Math.round(clampNumber(input.currentStreakDays, 0, 366, 0)),
+      trophiesCount: Math.round(clampNumber(input.trophiesCount, 0, 1000, 0)),
+      acceptsFriendRequests: Boolean(input.acceptsFriendRequests),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function findAthleteByFriendCode(rawCode: string): Promise<AthleteProfile | null> {
+  const cleanCode = normalizeFriendCode(rawCode);
+  if (cleanCode.length < 6) return null;
+  const path = 'athleteProfiles';
+  try {
+    const q = query(
+      collection(db, 'athleteProfiles'),
+      where('friendCode', '==', cleanCode),
+      where('acceptsFriendRequests', '==', true),
+      limit(5),
+    );
+    const snap = await getDocs(q);
+    const firstDoc = snap.docs[0];
+    if (!firstDoc) return null;
+    return firstDoc.data() as AthleteProfile;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchAthleteProfilesByIds(uids: string[]): Promise<Record<string, AthleteProfile>> {
+  const unique = Array.from(new Set(uids.filter((id) => BLUEPRINT_LIMITS.idRegex.test(id)))).slice(0, 30);
+  if (unique.length === 0) return {};
+
+  const entries = await Promise.all(
+    unique.map(async (uid) => {
+      try {
+        const snap = await getDoc(doc(db, 'athleteProfiles', uid));
+        if (snap.exists()) {
+          return [uid, snap.data() as AthleteProfile] as const;
+        }
+      } catch {
+        // Ignore individual unreadable profiles cleanly
+      }
+      return null;
+    }),
+  );
+
+  const result: Record<string, AthleteProfile> = {};
+  for (const item of entries) {
+    if (item) {
+      result[item[0]] = item[1];
+    }
+  }
+  return result;
+}
+
+export async function sendFriendRequest(
+  myUid: string,
+  myDisplayName: string,
+  targetUid: string,
+  targetDisplayName: string,
+): Promise<string> {
+  if (myUid === targetUid) {
+    throw new Error('Você não pode adicionar o seu próprio código de amigo.');
+  }
+  const { id, userIds } = buildFriendshipId(myUid, targetUid);
+  const path = `friendships/${id}`;
+  try {
+    await setDoc(doc(db, 'friendships', id), {
+      userIds,
+      requesterId: myUid,
+      recipientId: targetUid,
+      requesterName: clampString(myDisplayName, BLUEPRINT_LIMITS.seasonDisplayNameMax, 'Atleta'),
+      recipientName: clampString(targetDisplayName, BLUEPRINT_LIMITS.seasonDisplayNameMax, 'Atleta'),
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function acceptFriendRequest(friendshipId: string, myDisplayName: string): Promise<void> {
+  const path = `friendships/${friendshipId}`;
+  try {
+    await updateDoc(doc(db, 'friendships', friendshipId), {
+      status: 'accepted',
+      recipientName: clampString(myDisplayName, BLUEPRINT_LIMITS.seasonDisplayNameMax, 'Atleta'),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function removeFriendship(friendshipId: string): Promise<void> {
+  const path = `friendships/${friendshipId}`;
+  try {
+    await deleteDoc(doc(db, 'friendships', friendshipId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function getFriendOtherUserId(friendship: Friendship, myUid: string): string {
+  return friendship.requesterId === myUid ? friendship.recipientId : friendship.requesterId;
+}
+
+export function getFriendOtherName(friendship: Friendship, myUid: string): string {
+  return friendship.requesterId === myUid ? friendship.recipientName : friendship.requesterName;
+}
+
+
+
+

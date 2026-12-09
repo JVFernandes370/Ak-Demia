@@ -36,6 +36,24 @@ service cloud.firestore {
       return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
 
+    function isValidSeasonId(val) {
+      return val is string && val.size() == 7 && val.matches('^[0-9]{4}-S[12]$');
+    }
+
+    function isValidFriendCode(val) {
+      return val is string && val.size() >= 6 && val.size() <= 12 && val.matches('^[A-Z0-9]+$');
+    }
+
+    function friendshipDocId(uidA, uidB) {
+      return uidA < uidB ? uidA + '_' + uidB : uidB + '_' + uidA;
+    }
+
+    function isFriendWith(otherUserId) {
+      return isSignedIn() &&
+        otherUserId != request.auth.uid &&
+        exists(/databases/$(database)/documents/friendships/$(friendshipDocId(request.auth.uid, otherUserId)));
+    }
+
     function hasParentUser(userId) {
       return exists(/databases/$(database)/documents/users/$(userId)) &&
         get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
@@ -187,6 +205,203 @@ service cloud.firestore {
         data.notes is string && data.notes.size() <= 200 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidSeasonEntry(data, entryId) {
+      return data.keys().hasAll([
+          'ownerId', 'seasonId', 'displayName', 'seasonWorkouts',
+          'currentStreakDays', 'totalVolumeKg', 'levelNumber', 'levelName',
+          'milestonesHit', 'completedCycles', 'isPublic', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'seasonId', 'displayName', 'seasonWorkouts',
+          'currentStreakDays', 'totalVolumeKg', 'levelNumber', 'levelName',
+          'milestonesHit', 'completedCycles', 'isPublic', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        isValidSeasonId(data.seasonId) &&
+        entryId == data.seasonId + '_' + request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        data.seasonWorkouts is int && data.seasonWorkouts >= 0 && data.seasonWorkouts <= 500 &&
+        data.currentStreakDays is int && data.currentStreakDays >= 0 && data.currentStreakDays <= 366 &&
+        data.totalVolumeKg is number && data.totalVolumeKg >= 0 && data.totalVolumeKg <= 50000000 &&
+        data.levelNumber is int && data.levelNumber >= 1 && data.levelNumber <= 8 &&
+        data.levelName is string && data.levelName.size() >= 2 && data.levelName.size() <= 40 &&
+        data.milestonesHit is int && data.milestonesHit >= 0 && data.milestonesHit <= 60 &&
+        data.completedCycles is int && data.completedCycles >= 0 && data.completedCycles <= 200 &&
+        data.isPublic is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isOwnSeasonEntryId(entryId) {
+      return entryId.size() > 8 &&
+        isValidSeasonId(entryId[0:7]) &&
+        entryId[7:8] == '_' &&
+        entryId[8:entryId.size()] == request.auth.uid;
+    }
+
+    function isValidAthleteProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'friendCode', 'displayName', 'levelNumber', 'levelName',
+          'seasonWorkouts', 'totalDaysTrained', 'currentStreakDays',
+          'trophiesCount', 'acceptsFriendRequests', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'friendCode', 'displayName', 'levelNumber', 'levelName',
+          'seasonWorkouts', 'totalDaysTrained', 'currentStreakDays',
+          'trophiesCount', 'acceptsFriendRequests', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        isValidFriendCode(data.friendCode) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        data.levelNumber is int && data.levelNumber >= 1 && data.levelNumber <= 8 &&
+        data.levelName is string && data.levelName.size() >= 2 && data.levelName.size() <= 40 &&
+        data.seasonWorkouts is int && data.seasonWorkouts >= 0 && data.seasonWorkouts <= 500 &&
+        data.totalDaysTrained is int && data.totalDaysTrained >= 0 && data.totalDaysTrained <= 5000 &&
+        data.currentStreakDays is int && data.currentStreakDays >= 0 && data.currentStreakDays <= 366 &&
+        data.trophiesCount is int && data.trophiesCount >= 0 && data.trophiesCount <= 1000 &&
+        data.acceptsFriendRequests is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFriendship(data, friendshipId) {
+      return data.keys().hasAll([
+          'userIds', 'requesterId', 'recipientId', 'requesterName',
+          'recipientName', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userIds', 'requesterId', 'recipientId', 'requesterName',
+          'recipientName', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userIds is list && data.userIds.size() == 2 &&
+        data.userIds[0] is string && data.userIds[1] is string &&
+        isValidId(data.userIds[0]) && isValidId(data.userIds[1]) &&
+        data.userIds[0] < data.userIds[1] &&
+        friendshipId == data.userIds[0] + '_' + data.userIds[1] &&
+        data.requesterId is string && data.recipientId is string &&
+        isValidId(data.requesterId) && isValidId(data.recipientId) &&
+        data.requesterId != data.recipientId &&
+        data.requesterId in data.userIds && data.recipientId in data.userIds &&
+        data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 40 &&
+        data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 40 &&
+        data.status in ['pending', 'accepted'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /athleteProfiles/{userId} (Social Athlete Card, Zero PII) ---
+    match /athleteProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (
+        isOwner(userId) ||
+        (resource != null && (resource.data.acceptsFriendRequests == true || isFriendWith(userId)))
+      );
+      allow list: if isSignedIn() && resource.data.acceptsFriendRequests == true;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidAthleteProfile(incoming(), userId) &&
+        incoming().updatedAt == request.time &&
+        hasParentUser(userId);
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidAthleteProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().friendCode == existing().friendCode &&
+        incoming().updatedAt == request.time && (
+          // Action: Sync Social Athlete Stats & Friend Request Preference
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'levelNumber', 'levelName', 'seasonWorkouts',
+            'totalDaysTrained', 'currentStreakDays', 'trophiesCount',
+            'acceptsFriendRequests', 'updatedAt'
+          ])
+        ) &&
+        hasParentUser(userId);
+
+      allow delete: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        resource.data.ownerId == request.auth.uid &&
+        hasParentUser(userId);
+    }
+
+    // --- Collection: /friendships/{friendshipId} (Friend Requests & Connections, Zero PII) ---
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn() && isValidId(friendshipId) &&
+        resource != null && request.auth.uid in resource.data.userIds;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.userIds;
+
+      allow create: if isVerified() &&
+        isValidId(friendshipId) &&
+        isValidFriendship(incoming(), friendshipId) &&
+        incoming().requesterId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        hasParentUser(request.auth.uid) &&
+        exists(/databases/$(database)/documents/athleteProfiles/$(incoming().recipientId)) &&
+        get(/databases/$(database)/documents/athleteProfiles/$(incoming().recipientId)).data.acceptsFriendRequests == true;
+
+      allow update: if isVerified() &&
+        isValidId(friendshipId) &&
+        isValidFriendship(incoming(), friendshipId) &&
+        existing().status == 'pending' &&
+        incoming().status == 'accepted' &&
+        request.auth.uid == existing().recipientId &&
+        incoming().requesterId == existing().requesterId &&
+        incoming().recipientId == existing().recipientId &&
+        incoming().userIds == existing().userIds &&
+        incoming().requesterName == existing().requesterName &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Accept Incoming Friend Request (Terminal Accepted State)
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'recipientName', 'updatedAt'
+          ])
+        ) &&
+        hasParentUser(request.auth.uid);
+
+      allow delete: if isVerified() &&
+        isValidId(friendshipId) &&
+        request.auth.uid in resource.data.userIds &&
+        hasParentUser(request.auth.uid);
+    }
+
+    // --- Collection: /seasonLeaderboard/{entryId} (Public Competition, Zero PII) ---
+    match /seasonLeaderboard/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && (
+        isOwnSeasonEntryId(entryId) ||
+        (resource != null && resource.data.isPublic == true)
+      );
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+
+      allow create: if isVerified() &&
+        isValidId(entryId) &&
+        isValidSeasonEntry(incoming(), entryId) &&
+        incoming().updatedAt == request.time &&
+        hasParentUser(request.auth.uid);
+
+      allow update: if isVerified() &&
+        isValidId(entryId) &&
+        isValidSeasonEntry(incoming(), entryId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().seasonId == existing().seasonId &&
+        incoming().updatedAt == request.time && (
+          // Action: Sync Season Competition Stats & Visibility
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'seasonWorkouts', 'currentStreakDays', 'totalVolumeKg',
+            'levelNumber', 'levelName', 'milestonesHit', 'completedCycles',
+            'isPublic', 'updatedAt'
+          ])
+        ) &&
+        hasParentUser(request.auth.uid);
+
+      allow delete: if isVerified() &&
+        isValidId(entryId) &&
+        resource.data.ownerId == request.auth.uid &&
+        hasParentUser(request.auth.uid);
     }
 
     // --- Collection: /users/{userId} (PII Isolated) ---

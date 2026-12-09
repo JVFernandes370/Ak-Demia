@@ -129,29 +129,29 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
 
   if (unverifiedUser) {
     return (
-      <div className="min-h-screen bg-[#F6F7F8] flex items-center justify-center p-5">
-        <div className="w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 sm:p-8">
-          <p className="font-display text-lg font-bold tracking-tight text-[#111317] mb-6">ForjaFit</p>
+      <div className="min-h-screen bg-[#F6F7F8] dark:bg-[#0B0D11] flex items-center justify-center p-5 transition-colors">
+        <div className="w-full max-w-md bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200 dark:border-zinc-800 p-6 sm:p-8">
+          <p className="font-display text-lg font-bold tracking-tight text-[#111317] dark:text-zinc-100 mb-6">ForjaFit</p>
           <div className="w-12 h-12 rounded-2xl bg-[#0D9488]/10 text-[#0D9488] flex items-center justify-center mb-4">
             <Mail className="w-6 h-6" />
           </div>
-          <h1 className="font-display text-2xl font-semibold text-[#111317] mb-2">
+          <h1 className="font-display text-2xl font-semibold text-[#111317] dark:text-zinc-100 mb-2">
             Confirme seu e-mail
           </h1>
-          <p className="text-sm text-zinc-600 leading-relaxed mb-5">
+          <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed mb-5">
             Enviamos um link de verificação para{' '}
-            <span className="font-medium text-[#111317]">{unverifiedUser.email}</span>. Confirme seu
+            <span className="font-medium text-[#111317] dark:text-zinc-100">{unverifiedUser.email}</span>. Confirme seu
             endereço para sincronizar seus treinos com segurança na nuvem.
           </p>
 
           {notice && (
-            <div className="mb-4 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-xs text-teal-800 flex items-start gap-2">
+            <div className="mb-4 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 px-4 py-3 text-xs text-teal-800 dark:text-teal-200 flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{notice}</span>
             </div>
           )}
           {error && (
-            <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-700">
+            <div className="mb-4 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 px-4 py-3 text-xs text-red-700 dark:text-red-300">
               {error}
             </div>
           )}
@@ -178,14 +178,14 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
               type="button"
               disabled={loading}
               onClick={handleResendVerification}
-              className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#111317] text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[#111317] dark:text-zinc-100 text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
             >
               Reenviar e-mail de confirmação
             </button>
             <button
               type="button"
               onClick={() => signOut(auth)}
-              className="w-full min-h-[44px] px-4 py-2 text-sm text-zinc-600 hover:text-[#111317] transition-colors cursor-pointer"
+              className="w-full min-h-[44px] px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-100 transition-colors cursor-pointer"
             >
               Voltar para outra conta
             </button>
@@ -196,7 +196,7 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F7F8] flex flex-col lg:grid lg:grid-cols-12 items-stretch">
+    <div className="min-h-screen bg-[#F6F7F8] dark:bg-[#0B0D11] flex flex-col lg:grid lg:grid-cols-12 items-stretch transition-colors">
       {/* Editorial Hero Column (Compact header on mobile, full height split on desktop) */}
       <div className="relative h-[230px] sm:h-[280px] lg:h-auto lg:min-h-screen lg:col-span-6 xl:col-span-7 shrink-0 overflow-hidden bg-[#111317]">
         <ResilientImage
@@ -239,24 +239,24 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
 
       {/* Authentication Column */}
       <div className="flex-1 -mt-5 lg:mt-0 relative z-20 lg:col-span-6 xl:col-span-5 flex items-start lg:items-center justify-center px-4 pb-8 sm:p-8 lg:p-12">
-        <div className="w-full max-w-md bg-white rounded-3xl border border-zinc-200/90 p-5 sm:p-8 shadow-xs">
+        <div className="w-full max-w-md bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-8 shadow-xs">
           <div className="mb-5">
-            <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#111317] tracking-tight">
+            <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#111317] dark:text-zinc-100 tracking-tight">
               Acesse sua conta
             </h2>
-            <p className="text-sm text-zinc-500 mt-1">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
               Entre em um toque com sua conta Google para sincronizar seus treinos no celular e no computador.
             </p>
           </div>
 
           {notice && (
-            <div className="mb-4 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-xs text-teal-800">
+            <div className="mb-4 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 px-4 py-3 text-xs text-teal-800 dark:text-teal-200">
               {notice}
             </div>
           )}
 
           {error && (
-            <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-700 leading-relaxed">
+            <div className="mb-4 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 px-4 py-3 text-xs text-red-700 dark:text-red-300 leading-relaxed">
               {error}
             </div>
           )}
@@ -292,25 +292,25 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
           </button>
 
           <div className="relative my-5 flex items-center justify-center">
-            <div className="w-full border-t border-zinc-200" />
+            <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
             <button
               type="button"
               onClick={() => {
                 setShowEmailForm((prev) => !prev);
                 setError(null);
               }}
-              className="bg-white px-3 text-xs text-zinc-500 hover:text-[#111317] whitespace-nowrap inline-flex items-center gap-1 cursor-pointer"
+              className="bg-white dark:bg-[#14171E] px-3 text-xs text-zinc-500 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-100 whitespace-nowrap inline-flex items-center gap-1 cursor-pointer"
             >
               <span>ou usar e-mail e senha</span>
               {showEmailForm ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
-            <div className="w-full border-t border-zinc-200" />
+            <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
           </div>
 
           {showEmailForm && (
             <div className="space-y-4">
               {mode !== 'reset' && (
-                <div className="grid grid-cols-2 gap-1 p-1 bg-zinc-100 rounded-xl">
+                <div className="grid grid-cols-2 gap-1 p-1 bg-zinc-100 dark:bg-[#1B1F29] rounded-xl">
                   <button
                     type="button"
                     onClick={() => {
@@ -320,8 +320,8 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
                     }}
                     className={`min-h-[40px] rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                       mode === 'login'
-                        ? 'bg-white text-[#111317] shadow-xs'
-                        : 'text-zinc-600 hover:text-[#111317]'
+                        ? 'bg-white dark:bg-[#14171E] text-[#111317] dark:text-zinc-100 shadow-xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-100'
                     }`}
                   >
                     Entrar
@@ -335,8 +335,8 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
                     }}
                     className={`min-h-[40px] rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                       mode === 'register'
-                        ? 'bg-white text-[#111317] shadow-xs'
-                        : 'text-zinc-600 hover:text-[#111317]'
+                        ? 'bg-white dark:bg-[#14171E] text-[#111317] dark:text-zinc-100 shadow-xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-100'
                     }`}
                   >
                     Criar conta
@@ -347,11 +347,11 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
               <form onSubmit={handleEmailSubmit} className="space-y-3.5">
                 {mode === 'register' && (
                   <div>
-                    <label htmlFor="auth-name" className="block text-xs font-medium text-zinc-700 mb-1.5">
+                    <label htmlFor="auth-name" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                       Nome completo
                     </label>
                     <div className="relative">
-                      <UserIcon className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <UserIcon className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         id="auth-name"
                         type="text"
@@ -360,18 +360,18 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Ex.: Mariana Oliveira"
-                        className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-zinc-200 bg-zinc-50/50 text-sm text-[#111317] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618]"
+                        className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618]"
                       />
                     </div>
                   </div>
                 )}
 
                 <div>
-                  <label htmlFor="auth-email" className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  <label htmlFor="auth-email" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                     E-mail
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Mail className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       id="auth-email"
                       type="email"
@@ -380,7 +380,7 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="voce@exemplo.com"
-                      className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-zinc-200 bg-zinc-50/50 text-sm text-[#111317] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618]"
+                      className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618]"
                     />
                   </div>
                 </div>
@@ -388,7 +388,7 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
                 {mode !== 'reset' && (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label htmlFor="auth-password" className="text-xs font-medium text-zinc-700">
+                      <label htmlFor="auth-password" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
                         Senha
                       </label>
                       {mode === 'login' && (
@@ -405,7 +405,7 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
                       )}
                     </div>
                     <div className="relative">
-                      <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Lock className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         id="auth-password"
                         type={showPassword ? 'text' : 'password'}
@@ -414,13 +414,13 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Mínimo de 6 caracteres"
-                        className="w-full min-h-[44px] pl-10 pr-12 rounded-xl border border-zinc-200 bg-zinc-50/50 text-sm text-[#111317] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618]"
+                        className="w-full min-h-[44px] pl-10 pr-12 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618]"
                       />
                       <button
                         type="button"
                         aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
                         onClick={() => setShowPassword((prev) => !prev)}
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-zinc-500 hover:text-[#111317] cursor-pointer"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-100 cursor-pointer"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -431,7 +431,7 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#111317] hover:bg-[#1B1F26] active:scale-[0.99] text-white text-sm font-medium flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#111317] dark:bg-zinc-100 hover:bg-[#1B1F26] dark:hover:bg-white active:scale-[0.99] text-white dark:text-[#111317] text-sm font-medium flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
                 >
                   <span>
                     {loading
@@ -452,7 +452,7 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
                       setMode('login');
                       setError(null);
                     }}
-                    className="w-full min-h-[40px] text-xs font-medium text-zinc-600 hover:text-[#111317] cursor-pointer"
+                    className="w-full min-h-[40px] text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-100 cursor-pointer"
                   >
                     Voltar ao login
                   </button>

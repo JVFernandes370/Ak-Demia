@@ -427,6 +427,198 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SeasonLeaderboardEntry": {
+      "title": "SeasonLeaderboardEntry",
+      "description": "Entrada pública (sem PII) de um atleta na competição semestral de 6 meses, contabilizando treinos, nível e metas de 10.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seasonId": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-S[12]$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "seasonWorkouts": {
+          "type": "integer"
+        },
+        "currentStreakDays": {
+          "type": "integer"
+        },
+        "totalVolumeKg": {
+          "type": "number"
+        },
+        "levelNumber": {
+          "type": "integer"
+        },
+        "levelName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "milestonesHit": {
+          "type": "integer"
+        },
+        "completedCycles": {
+          "type": "integer"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "seasonId",
+        "displayName",
+        "seasonWorkouts",
+        "currentStreakDays",
+        "totalVolumeKg",
+        "levelNumber",
+        "levelName",
+        "milestonesHit",
+        "completedCycles",
+        "isPublic",
+        "updatedAt"
+      ]
+    },
+    "AthleteProfile": {
+      "title": "AthleteProfile",
+      "description": "Cartão social do atleta (sem PII) com código de amigo, nível e estatísticas resumidas para busca e lista de amigos.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "friendCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "levelNumber": {
+          "type": "integer"
+        },
+        "levelName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "seasonWorkouts": {
+          "type": "integer"
+        },
+        "totalDaysTrained": {
+          "type": "integer"
+        },
+        "currentStreakDays": {
+          "type": "integer"
+        },
+        "trophiesCount": {
+          "type": "integer"
+        },
+        "acceptsFriendRequests": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "friendCode",
+        "displayName",
+        "levelNumber",
+        "levelName",
+        "seasonWorkouts",
+        "totalDaysTrained",
+        "currentStreakDays",
+        "trophiesCount",
+        "acceptsFriendRequests",
+        "updatedAt"
+      ]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Vínculo de amizade ou solicitação pendente entre dois atletas (sem exposição de PII).",
+      "type": "object",
+      "properties": {
+        "userIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9_\\-]+$"
+          }
+        },
+        "requesterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requesterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userIds",
+        "requesterId",
+        "recipientId",
+        "requesterName",
+        "recipientName",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -453,6 +645,18 @@
     "/users/{userId}/bodyMetrics/{metricId}": {
       "schema": { "$ref": "#/entities/BodyMetric" },
       "description": "Registros antropométricos e evolução física periódica para gráficos temporais."
+    },
+    "/seasonLeaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/SeasonLeaderboardEntry" },
+      "description": "Ranking semestral (reset a cada 6 meses) da competição de treinos sem exposição de PII."
+    },
+    "/athleteProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/AthleteProfile" },
+      "description": "Cartão público/social do atleta com código de amigo e resumo de conquistas, sem PII."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Convites e amizades confirmadas entre atletas do ForjaFit."
     }
   }
 }

@@ -22,12 +22,30 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var pref = window.localStorage.getItem('forjafit-theme') || 'light';
+          var isDark =
+            pref === 'dark' ||
+            (pref === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#0B0D11');
+          }
+        } catch (_e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#F6F7F8] text-[#111317] antialiased selection:bg-[#E14B1A]/15 selection:text-[#111317]">
+  <body class="bg-[#F6F7F8] text-[#111317] dark:bg-[#0B0D11] dark:text-zinc-100 antialiased selection:bg-[#E14B1A]/15 selection:text-[#111317] dark:selection:bg-[#D94618]/30 dark:selection:text-white">
     <div id="root">
       <div
         id="forjafit-boot"
-        style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:'DM Sans',system-ui,-apple-system,sans-serif;background:#F6F7F8;color:#111317;"
+        class="min-h-screen flex items-center justify-center p-6 bg-[#F6F7F8] text-[#111317] dark:bg-[#0B0D11] dark:text-zinc-100"
+        style="font-family:'DM Sans',system-ui,-apple-system,sans-serif;"
       >
         <div style="max-width:420px;width:100%;text-align:center;">
           <p style="font-family:'Outfit',system-ui,sans-serif;font-size:22px;font-weight:700;letter-spacing:-0.02em;margin:0;">

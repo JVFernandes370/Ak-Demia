@@ -35,6 +35,7 @@ export const BLUEPRINT_LIMITS = {
   exerciseSummaryMax: 1000,
   metricNotesMax: 200,
   avatarDataUrlMax: 45000,
+  seasonDisplayNameMax: 40,
 } as const;
 
 export interface UserProfile {
@@ -179,3 +180,99 @@ export const FEELING_LABELS: Record<FeelingType, string> = {
   intenso: 'Muito intenso',
   cansado: 'Desgastante',
 };
+
+export type SeasonLevelNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+export interface SeasonLevelDef {
+  level: SeasonLevelNumber;
+  name: string;
+  shortTitle: string;
+  minWorkouts: number;
+  maxWorkouts: number | null;
+  rangeLabel: string;
+  accentHex: string;
+}
+
+export interface SeasonInfo {
+  id: string;
+  semester: 1 | 2;
+  year: number;
+  label: string;
+  rangeLabel: string;
+  startDateKey: string;
+  endDateKey: string;
+  nextResetDateLabel: string;
+  daysRemaining: number;
+  totalSeasonDays: number;
+  seasonElapsedPct: number;
+}
+
+export interface SeasonProgressInfo {
+  season: SeasonInfo;
+  previousSeasonWorkouts: number;
+  seasonWorkouts: number;
+  seasonVolumeKg: number;
+  currentLevel: SeasonLevelDef;
+  previousLevel: SeasonLevelDef;
+  nextLevel: SeasonLevelDef | null;
+  leveledUp: boolean;
+  workoutsToNextLevel: number;
+  levelProgressPct: number;
+  milestoneStep: number;
+  milestonesHit: number;
+  currentMilestoneTarget: number;
+  milestoneProgress: number;
+  workoutsToNextMilestone: number;
+  justHitMilestone: boolean;
+  achievedMilestoneNumber: number | null;
+  cycleCodes: string[];
+  completedCodesInCycle: string[];
+  justCompletedCycle: boolean;
+  completedCyclesInSeason: number;
+}
+
+export interface SeasonLeaderboardEntry {
+  id: string;
+  ownerId: string;
+  seasonId: string;
+  displayName: string;
+  seasonWorkouts: number;
+  currentStreakDays: number;
+  totalVolumeKg: number;
+  levelNumber: SeasonLevelNumber;
+  levelName: string;
+  milestonesHit: number;
+  completedCycles: number;
+  isPublic: boolean;
+  updatedAt?: Timestamp;
+}
+
+export type FriendshipStatus = 'pending' | 'accepted';
+
+export interface AthleteProfile {
+  ownerId: string;
+  friendCode: string;
+  displayName: string;
+  levelNumber: SeasonLevelNumber;
+  levelName: string;
+  seasonWorkouts: number;
+  totalDaysTrained: number;
+  currentStreakDays: number;
+  trophiesCount: number;
+  acceptsFriendRequests: boolean;
+  updatedAt?: Timestamp;
+}
+
+export interface Friendship {
+  id: string;
+  userIds: [string, string];
+  requesterId: string;
+  recipientId: string;
+  requesterName: string;
+  recipientName: string;
+  status: FriendshipStatus;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+

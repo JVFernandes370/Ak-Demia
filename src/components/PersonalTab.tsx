@@ -408,7 +408,7 @@ export function PersonalTab({
           <button
             type="button"
             onClick={() => setSelectedWorkoutId(null)}
-            className="min-h-[44px] px-3 -ml-2 rounded-xl text-sm font-medium text-zinc-700 hover:bg-zinc-200/70 inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-[44px] px-3 -ml-2 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 inline-flex items-center gap-2 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             Voltar ao Personal IA
@@ -418,7 +418,7 @@ export function PersonalTab({
             <button
               type="button"
               onClick={() => openEditWorkout(selectedWorkout)}
-              className="min-h-[42px] px-3.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-xs font-medium text-[#111317] inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[42px] px-3.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-medium text-[#111317] dark:text-zinc-100 inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Edit3 className="w-4 h-4" />
               Editar ficha
@@ -426,7 +426,7 @@ export function PersonalTab({
             <button
               type="button"
               onClick={() => setShowLibraryPicker(true)}
-              className="min-h-[42px] px-3.5 rounded-xl bg-[#111317] hover:bg-[#1B1F26] text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[42px] px-3.5 rounded-xl bg-[#111317] dark:bg-zinc-100 hover:bg-[#1B1F26] dark:hover:bg-white text-xs font-medium text-white dark:text-[#111317] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <BookOpen className="w-4 h-4" />
               Biblioteca
@@ -442,19 +442,19 @@ export function PersonalTab({
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl border border-zinc-200/90 p-5 sm:p-6">
+        <div className="bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6">
           <p className="text-xs font-mono text-[#D94618]">
             Treino {selectedWorkout.code} · {selectedWorkout.daySchedule} ·{' '}
             {DIFFICULTY_LABELS[selectedWorkout.difficulty]}
           </p>
-          <h1 className="font-display text-xl sm:text-2xl font-semibold text-[#111317] mt-1">
+          <h1 className="font-display text-xl sm:text-2xl font-semibold text-[#111317] dark:text-zinc-100 mt-1">
             {selectedWorkout.title}
           </h1>
-          <p className="text-xs text-zinc-600 mt-1">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
             {selectedWorkout.focus} · {selectedWorkout.estimatedMinutes} min
           </p>
           {selectedWorkout.notes && (
-            <p className="text-xs text-zinc-600 mt-3 pt-3 border-t border-zinc-100 leading-relaxed">
+            <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-800 leading-relaxed">
               {selectedWorkout.notes}
             </p>
           )}
@@ -463,16 +463,16 @@ export function PersonalTab({
         {loadingExercises ? (
           <div className="space-y-3">
             {[1, 2].map((n) => (
-              <div key={n} className="bg-white rounded-2xl border border-zinc-200 p-5 h-28 animate-pulse" />
+              <div key={n} className="bg-white dark:bg-[#14171E] rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5 h-28 animate-pulse" />
             ))}
           </div>
         ) : exercises.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-zinc-200 p-8 text-center">
-            <Dumbbell className="w-7 h-7 text-zinc-400 mx-auto mb-3" />
-            <h2 className="font-display text-base font-semibold text-[#111317]">
+          <div className="bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 text-center">
+            <Dumbbell className="w-7 h-7 text-zinc-400 dark:text-zinc-500 mx-auto mb-3" />
+            <h2 className="font-display text-base font-semibold text-[#111317] dark:text-zinc-100">
               Monte os exercícios desta ficha
             </h2>
-            <p className="text-sm text-zinc-500 max-w-md mx-auto mt-1 mb-6">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-md mx-auto mt-1 mb-6">
               Adicione exercícios com instruções passo a passo, séries, repetições e peso ideal em kg.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -487,7 +487,7 @@ export function PersonalTab({
               <button
                 type="button"
                 onClick={() => setShowLibraryPicker(true)}
-                className="w-full sm:w-auto min-h-[46px] px-5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#111317] text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full sm:w-auto min-h-[46px] px-5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[#111317] dark:text-zinc-100 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <BookOpen className="w-4 h-4" />
                 Escolher da biblioteca
@@ -499,16 +499,16 @@ export function PersonalTab({
             {exercises.map((ex, idx) => (
               <div
                 key={ex.id}
-                className="bg-white rounded-2xl border border-zinc-200/90 p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                className="bg-white dark:bg-[#14171E] rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
               >
                 <div className="space-y-2 flex-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                     <span className="font-mono font-semibold text-[#D94618]">
                       {String(idx + 1).padStart(2, '0')}.
                     </span>
                     <span>{ex.muscleGroup}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono text-[#111317] font-medium tabular-nums">
+                    <span className="font-mono text-[#111317] dark:text-zinc-100 font-medium tabular-nums">
                       {ex.sets}x{ex.reps}
                     </span>
                     <span aria-hidden="true">·</span>
@@ -518,12 +518,12 @@ export function PersonalTab({
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">Descanso {ex.restSeconds}s</span>
                   </div>
-                  <h3 className="font-display text-base sm:text-lg font-semibold text-[#111317]">
+                  <h3 className="font-display text-base sm:text-lg font-semibold text-[#111317] dark:text-zinc-100">
                     {ex.name}
                   </h3>
-                  <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed">{ex.howTo}</p>
+                  <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">{ex.howTo}</p>
                   {ex.postureTip && (
-                    <p className="text-xs text-teal-800">Dica técnica: {ex.postureTip}</p>
+                    <p className="text-xs text-teal-800 dark:text-teal-300">Dica técnica: {ex.postureTip}</p>
                   )}
                 </div>
 
@@ -532,7 +532,7 @@ export function PersonalTab({
                     type="button"
                     aria-label={`Editar ${ex.name}`}
                     onClick={() => openEditExercise(ex)}
-                    className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 flex items-center justify-center cursor-pointer"
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
@@ -540,7 +540,7 @@ export function PersonalTab({
                     type="button"
                     aria-label={`Remover ${ex.name}`}
                     onClick={() => handleDeleteExercise(ex.id)}
-                    className="min-w-[44px] min-h-[44px] rounded-xl bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] rounded-xl bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 text-red-600 dark:text-red-400 flex items-center justify-center cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -553,20 +553,20 @@ export function PersonalTab({
         {/* Exercise Library Picker Sheet / Modal */}
         {showLibraryPicker && (
           <div
-            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
             onClick={() => setShowLibraryPicker(false)}
           >
             <div
-              className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[85vh] flex flex-col pb-safe"
+              className="w-full sm:max-w-lg bg-white dark:bg-[#14171E] border border-transparent dark:border-zinc-800 rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[85vh] flex flex-col pb-safe"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
+              <div className="w-10 h-1.5 bg-zinc-300 dark:bg-zinc-700 rounded-full mx-auto mb-4 sm:hidden" />
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="font-display text-lg font-semibold text-[#111317]">
+                  <h3 className="font-display text-lg font-semibold text-[#111317] dark:text-zinc-100">
                     Biblioteca de exercícios
                   </h3>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     Toque para preencher instruções, reps e peso ideal.
                   </p>
                 </div>
@@ -574,27 +574,27 @@ export function PersonalTab({
                   type="button"
                   aria-label="Fechar biblioteca"
                   onClick={() => setShowLibraryPicker(false)}
-                  className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 flex items-center justify-center cursor-pointer"
+                  className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="overflow-y-auto divide-y divide-zinc-100 -mx-2 px-2">
+              <div className="overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800 -mx-2 px-2">
                 {EXERCISE_LIBRARY.map((tpl) => (
                   <button
                     key={tpl.name}
                     type="button"
                     onClick={() => openCreateExercise(tpl)}
-                    className="w-full text-left py-3.5 px-2 hover:bg-zinc-50 rounded-xl flex items-center justify-between gap-3 cursor-pointer"
+                    className="w-full text-left py-3.5 px-2 hover:bg-zinc-50 dark:hover:bg-[#1B1F29] rounded-xl flex items-center justify-between gap-3 cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#111317] truncate">{tpl.name}</p>
-                      <p className="text-xs text-zinc-500 mt-0.5 tabular-nums">
+                      <p className="text-sm font-semibold text-[#111317] dark:text-zinc-100 truncate">{tpl.name}</p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
                         {tpl.muscleGroup} · {tpl.sets}x{tpl.reps} ·{' '}
                         {tpl.idealWeightKg > 0 ? `${tpl.idealWeightKg} kg` : 'Peso corporal'}
                       </p>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" />
                   </button>
                 ))}
               </div>
@@ -605,23 +605,23 @@ export function PersonalTab({
         {/* Create / Edit Exercise Sheet / Modal */}
         {showExerciseForm && (
           <div
-            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
             onClick={() => setShowExerciseForm(false)}
           >
             <div
-              className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto pb-safe"
+              className="w-full sm:max-w-lg bg-white dark:bg-[#14171E] border border-transparent dark:border-zinc-800 rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto pb-safe"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
+              <div className="w-10 h-1.5 bg-zinc-300 dark:bg-zinc-700 rounded-full mx-auto mb-4 sm:hidden" />
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-display text-lg font-semibold text-[#111317]">
+                <h3 className="font-display text-lg font-semibold text-[#111317] dark:text-zinc-100">
                   {editingExercise ? 'Editar exercício' : 'Adicionar exercício'}
                 </h3>
                 <button
                   type="button"
                   aria-label="Fechar"
                   onClick={() => setShowExerciseForm(false)}
-                  className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 flex items-center justify-center cursor-pointer"
+                  className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -629,7 +629,7 @@ export function PersonalTab({
 
               <form onSubmit={handleSaveExercise} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                     Nome do exercício
                   </label>
                   <input
@@ -640,12 +640,12 @@ export function PersonalTab({
                     value={exName}
                     onChange={(e) => setExName(e.target.value)}
                     placeholder="Ex.: Supino Reto com Barra"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                     Grupo muscular
                   </label>
                   <input
@@ -656,13 +656,13 @@ export function PersonalTab({
                     value={exMuscle}
                     onChange={(e) => setExMuscle(e.target.value)}
                     placeholder="Ex.: Peitoral, Quadríceps, Dorsais"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-zinc-700 mb-1.5">Séries</label>
+                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Séries</label>
                     <input
                       type="number"
                       required
@@ -670,11 +670,11 @@ export function PersonalTab({
                       max={15}
                       value={exSets}
                       onChange={(e) => setExSets(Number(e.target.value) || 3)}
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm font-mono tabular-nums text-[#111317] dark:text-zinc-100"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-zinc-700 mb-1.5">Repetições</label>
+                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Repetições</label>
                     <input
                       type="text"
                       required
@@ -682,11 +682,11 @@ export function PersonalTab({
                       value={exReps}
                       onChange={(e) => setExReps(e.target.value)}
                       placeholder="10-12"
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm font-mono"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm font-mono text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-zinc-700 mb-1.5">Peso ideal (kg)</label>
+                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Peso ideal (kg)</label>
                     <input
                       type="number"
                       required
@@ -695,11 +695,11 @@ export function PersonalTab({
                       step={0.5}
                       value={exWeight}
                       onChange={(e) => setExWeight(Number(e.target.value) || 0)}
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm font-mono tabular-nums text-[#111317] dark:text-zinc-100"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-zinc-700 mb-1.5">Descanso (s)</label>
+                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Descanso (s)</label>
                     <input
                       type="number"
                       required
@@ -708,13 +708,13 @@ export function PersonalTab({
                       step={5}
                       value={exRest}
                       onChange={(e) => setExRest(Number(e.target.value) || 60)}
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm font-mono tabular-nums text-[#111317] dark:text-zinc-100"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                     Como fazer (execução passo a passo)
                   </label>
                   <textarea
@@ -725,12 +725,12 @@ export function PersonalTab({
                     value={exHowTo}
                     onChange={(e) => setExHowTo(e.target.value)}
                     placeholder="Explique postura inicial, amplitude, cadência e respiração..."
-                    className="w-full p-3.5 rounded-xl border border-zinc-200 text-sm leading-relaxed"
+                    className="w-full p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 leading-relaxed"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                     Dica de postura e segurança (opcional)
                   </label>
                   <input
@@ -739,7 +739,7 @@ export function PersonalTab({
                     value={exPosture}
                     onChange={(e) => setExPosture(e.target.value)}
                     placeholder="Ex.: Mantenha as escápulas encaixadas e abdômen firme"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                   />
                 </div>
 
@@ -765,17 +765,17 @@ export function PersonalTab({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-[#D94618]">Assistente Inteligente de Treinos</p>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#111317] tracking-tight mt-0.5">
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#111317] dark:text-zinc-100 tracking-tight mt-0.5">
             Personal IA
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-500 mt-1">
+          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
             Toque nas opções abaixo para a IA montar suas fichas rotativas com segurança.
           </p>
         </div>
         <button
           type="button"
           onClick={openCreateWorkout}
-          className="min-h-[44px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#111317] text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+          className="min-h-[44px] px-4 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[#111317] dark:text-zinc-100 text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Ficha manual
@@ -785,16 +785,16 @@ export function PersonalTab({
       {/* Main Responsive Split: Left AI Questionnaire, Right Preview / Active Workouts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Button-Only AI Questionnaire */}
-        <section className="lg:col-span-7 bg-white rounded-3xl border border-zinc-200/90 p-5 sm:p-6 space-y-6">
-          <div className="flex items-center gap-3 pb-4 border-b border-zinc-100">
-            <div className="w-10 h-10 rounded-xl bg-[#111317] text-white flex items-center justify-center shrink-0">
+        <section className="lg:col-span-7 bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 space-y-6">
+          <div className="flex items-center gap-3 pb-4 border-b border-zinc-100 dark:border-zinc-800">
+            <div className="w-10 h-10 rounded-xl bg-[#111317] dark:bg-zinc-100 text-white dark:text-[#111317] flex items-center justify-center shrink-0">
               <Bot className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-display text-base sm:text-lg font-semibold text-[#111317]">
+              <h2 className="font-display text-base sm:text-lg font-semibold text-[#111317] dark:text-zinc-100">
                 Questionário rápido de prescrição
               </h2>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 Apenas selecione nos botões — sem precisar digitar nada.
               </p>
             </div>
@@ -802,7 +802,7 @@ export function PersonalTab({
 
           {/* 1. Objetivo */}
           <div>
-            <p className="text-xs font-semibold text-[#111317] mb-2.5">1. Qual seu objetivo principal?</p>
+            <p className="text-xs font-semibold text-[#111317] dark:text-zinc-100 mb-2.5">1. Qual seu objetivo principal?</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {AI_GOALS.map((g) => {
                 const active = aiGoal === g.id;
@@ -813,8 +813,8 @@ export function PersonalTab({
                     onClick={() => setAiGoal(g.id)}
                     className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
                       active
-                        ? 'bg-[#111317] text-white border-[#111317]'
-                        : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                        ? 'bg-[#111317] dark:bg-zinc-100 text-white dark:text-[#111317] border-[#111317] dark:border-zinc-100'
+                        : 'bg-zinc-50 dark:bg-[#1B1F29] text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                     }`}
                   >
                     {g.label}
@@ -826,7 +826,7 @@ export function PersonalTab({
 
           {/* 2. Nível */}
           <div>
-            <p className="text-xs font-semibold text-[#111317] mb-2.5">2. Seu nível na musculação</p>
+            <p className="text-xs font-semibold text-[#111317] dark:text-zinc-100 mb-2.5">2. Seu nível na musculação</p>
             <div className="grid grid-cols-3 gap-2">
               {AI_LEVELS.map((lvl) => {
                 const active = aiLevel === lvl.id;
@@ -837,8 +837,8 @@ export function PersonalTab({
                     onClick={() => setAiLevel(lvl.id)}
                     className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
                       active
-                        ? 'bg-[#111317] text-white border-[#111317]'
-                        : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                        ? 'bg-[#111317] dark:bg-zinc-100 text-white dark:text-[#111317] border-[#111317] dark:border-zinc-100'
+                        : 'bg-zinc-50 dark:bg-[#1B1F29] text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                     }`}
                   >
                     {lvl.label}
@@ -851,7 +851,7 @@ export function PersonalTab({
           {/* 3. Dias por semana & 4. Duração */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
-              <p className="text-xs font-semibold text-[#111317] mb-2.5">3. Dias por semana</p>
+              <p className="text-xs font-semibold text-[#111317] dark:text-zinc-100 mb-2.5">3. Dias por semana</p>
               <div className="grid grid-cols-5 gap-1.5">
                 {AI_DAYS.map((d) => {
                   const active = aiDays === d;
@@ -863,7 +863,7 @@ export function PersonalTab({
                       className={`min-h-[44px] rounded-xl font-mono text-xs font-semibold border transition-all cursor-pointer tabular-nums ${
                         active
                           ? 'bg-[#D94618] text-white border-[#D94618]'
-                          : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                          : 'bg-zinc-50 dark:bg-[#1B1F29] text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                       }`}
                     >
                       {d}x
@@ -874,7 +874,7 @@ export function PersonalTab({
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-[#111317] mb-2.5">4. Tempo por treino</p>
+              <p className="text-xs font-semibold text-[#111317] dark:text-zinc-100 mb-2.5">4. Tempo por treino</p>
               <div className="grid grid-cols-4 gap-1.5">
                 {AI_DURATIONS.map((mins) => {
                   const active = aiDuration === mins;
@@ -886,7 +886,7 @@ export function PersonalTab({
                       className={`min-h-[44px] rounded-xl font-mono text-xs font-semibold border transition-all cursor-pointer tabular-nums ${
                         active
                           ? 'bg-[#D94618] text-white border-[#D94618]'
-                          : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                          : 'bg-zinc-50 dark:bg-[#1B1F29] text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                       }`}
                     >
                       {mins}m
@@ -899,7 +899,7 @@ export function PersonalTab({
 
           {/* 5. Equipamentos / Local */}
           <div>
-            <p className="text-xs font-semibold text-[#111317] mb-2.5">5. Onde você vai treinar?</p>
+            <p className="text-xs font-semibold text-[#111317] dark:text-zinc-100 mb-2.5">5. Onde você vai treinar?</p>
             <div className="grid grid-cols-2 gap-2">
               {AI_ENVIRONMENTS.map((env) => {
                 const active = aiEnvironment === env.id;
@@ -910,8 +910,8 @@ export function PersonalTab({
                     onClick={() => setAiEnvironment(env.id)}
                     className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
                       active
-                        ? 'bg-[#111317] text-white border-[#111317]'
-                        : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                        ? 'bg-[#111317] dark:bg-zinc-100 text-white dark:text-[#111317] border-[#111317] dark:border-zinc-100'
+                        : 'bg-zinc-50 dark:bg-[#1B1F29] text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                     }`}
                   >
                     {env.label}
@@ -923,8 +923,8 @@ export function PersonalTab({
 
           {/* 6. Áreas de foco */}
           <div>
-            <p className="text-xs font-semibold text-[#111317] mb-2.5">
-              6. Foco prioritário <span className="font-normal text-zinc-500">(pode marcar mais de um)</span>
+            <p className="text-xs font-semibold text-[#111317] dark:text-zinc-100 mb-2.5">
+              6. Foco prioritário <span className="font-normal text-zinc-500 dark:text-zinc-400">(pode marcar mais de um)</span>
             </p>
             <div className="flex flex-wrap gap-2">
               {AI_FOCUS_AREAS.map((area) => {
@@ -937,7 +937,7 @@ export function PersonalTab({
                     className={`min-h-[42px] px-3.5 rounded-xl text-xs font-medium border inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                       active
                         ? 'bg-[#0D9488] text-white border-[#0D9488]'
-                        : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                        : 'bg-zinc-50 dark:bg-[#1B1F29] text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                     }`}
                   >
                     {active && <Check className="w-3.5 h-3.5" />}
@@ -949,14 +949,14 @@ export function PersonalTab({
           </div>
 
           {/* 7. Comorbidades / Dores / Limitações (Conditional text block ONLY when "Sim" is clicked) */}
-          <div className="pt-4 border-t border-zinc-100">
+          <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800">
             <div className="flex items-start gap-2 mb-2.5">
               <ShieldAlert className="w-4 h-4 text-[#D94618] shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs font-semibold text-[#111317]">
+                <p className="text-xs font-semibold text-[#111317] dark:text-zinc-100">
                   7. Possui comorbidades, dores ou problemas nas articulações?
                 </p>
-                <p className="text-[11px] text-zinc-500 mt-0.5">
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
                   Lesões, dores no joelho/ombro/lombar, hérnia, hipertensão, cirurgia recente, etc.
                 </p>
               </div>
@@ -971,8 +971,8 @@ export function PersonalTab({
                 }}
                 className={`min-h-[46px] px-4 rounded-xl text-xs sm:text-sm font-medium border transition-all cursor-pointer ${
                   !hasComorbidities
-                    ? 'bg-[#111317] text-white border-[#111317]'
-                    : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                    ? 'bg-[#111317] dark:bg-zinc-100 text-white dark:text-[#111317] border-[#111317] dark:border-zinc-100'
+                    : 'bg-zinc-50 dark:bg-[#1B1F29] text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
               >
                 Não possuo
@@ -986,7 +986,7 @@ export function PersonalTab({
                 className={`min-h-[46px] px-4 rounded-xl text-xs sm:text-sm font-medium border transition-all cursor-pointer ${
                   hasComorbidities
                     ? 'bg-[#D94618] text-white border-[#D94618]'
-                    : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                    : 'bg-zinc-50 dark:bg-[#1B1F29] text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
               >
                 Sim, possuo
@@ -997,7 +997,7 @@ export function PersonalTab({
               <div className="mt-3">
                 <label
                   htmlFor="ai-comorbidities"
-                  className="block text-xs font-medium text-zinc-700 mb-1.5"
+                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
                 >
                   Descreva suas limitações ou condições para a IA adaptar seu treino:
                 </label>
@@ -1008,9 +1008,9 @@ export function PersonalTab({
                   value={comorbiditiesText}
                   onChange={(e) => setComorbiditiesText(e.target.value)}
                   placeholder="Ex.: Dor no joelho direito ao agachar fundo (condromalácia), protusão discal lombar ou hipertensão controlada..."
-                  className="w-full p-3.5 rounded-xl border border-[#D94618]/40 bg-orange-50/30 text-sm text-[#111317] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618] leading-relaxed"
+                  className="w-full p-3.5 rounded-xl border border-[#D94618]/40 bg-orange-50/30 dark:bg-[#D94618]/10 text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618] leading-relaxed"
                 />
-                <p className="text-[11px] text-zinc-500 mt-1 text-right tabular-nums">
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 text-right tabular-nums">
                   {comorbiditiesText.length}/500
                 </p>
               </div>
@@ -1018,7 +1018,7 @@ export function PersonalTab({
           </div>
 
           {aiError && (
-            <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-700 flex items-start gap-2 leading-relaxed">
+            <div className="rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 px-4 py-3 text-xs text-red-700 dark:text-red-300 flex items-start gap-2 leading-relaxed">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{aiError}</span>
             </div>
@@ -1048,7 +1048,7 @@ export function PersonalTab({
         <div className="lg:col-span-5 space-y-5">
           {/* AI Result Preview Card */}
           {generatedPlan && (
-            <section className="bg-[#111317] text-white rounded-3xl p-5 space-y-4">
+            <section className="bg-[#111317] dark:bg-[#14171E] dark:border dark:border-zinc-800 text-white rounded-3xl p-5 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-medium text-[#0D9488] flex items-center gap-1.5">
@@ -1134,33 +1134,33 @@ export function PersonalTab({
           )}
 
           {/* Active Workouts Management */}
-          <section className="bg-white rounded-3xl border border-zinc-200/90 p-5 space-y-4">
+          <section className="bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="font-display text-base font-semibold text-[#111317]">
+                <h2 className="font-display text-base font-semibold text-[#111317] dark:text-zinc-100">
                   Suas fichas ativas
                 </h2>
-                <p className="text-xs text-zinc-500 mt-0.5">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                   Toque em Exercícios para ajustar cargas ou instruções.
                 </p>
               </div>
-              <span className="text-xs font-mono text-zinc-500 tabular-nums">
+              <span className="text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
                 {workouts.length} {workouts.length === 1 ? 'ficha' : 'fichas'}
               </span>
             </div>
 
             {workouts.length === 0 ? (
               <div className="py-6 text-center space-y-3">
-                <ClipboardList className="w-7 h-7 text-zinc-300 mx-auto" />
-                <p className="text-sm font-medium text-zinc-700">Nenhuma ficha salva ainda</p>
-                <p className="text-xs text-zinc-500">
+                <ClipboardList className="w-7 h-7 text-zinc-300 dark:text-zinc-600 mx-auto" />
+                <p className="text-sm font-medium text-zinc-700 dark:text-zinc-200">Nenhuma ficha salva ainda</p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Responda o questionário ao lado para gerar com IA ou carregue a ficha ABC base.
                 </p>
                 <button
                   type="button"
                   disabled={seeding}
                   onClick={onSeedStarter}
-                  className="w-full min-h-[44px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#111317] text-xs font-medium cursor-pointer disabled:opacity-60"
+                  className="w-full min-h-[44px] px-4 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[#111317] dark:text-zinc-100 text-xs font-medium cursor-pointer disabled:opacity-60"
                 >
                   {seeding ? 'Carregando...' : 'Carregar ficha ABC padrão'}
                 </button>
@@ -1170,7 +1170,7 @@ export function PersonalTab({
                 {workouts.map((w) => (
                   <div
                     key={w.id}
-                    className="rounded-2xl border border-zinc-200/90 p-4 flex flex-col justify-between gap-3"
+                    className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-[#1B1F29]/50 p-4 flex flex-col justify-between gap-3"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
@@ -1178,7 +1178,7 @@ export function PersonalTab({
                           <p className="text-[11px] font-mono text-[#D94618]">
                             Treino {w.code} · {w.daySchedule}
                           </p>
-                          <h3 className="font-display text-base font-semibold text-[#111317] mt-0.5">
+                          <h3 className="font-display text-base font-semibold text-[#111317] dark:text-zinc-100 mt-0.5">
                             {w.title}
                           </h3>
                         </div>
@@ -1187,7 +1187,7 @@ export function PersonalTab({
                             type="button"
                             aria-label={`Editar ficha ${w.title}`}
                             onClick={() => openEditWorkout(w)}
-                            className="min-w-[38px] min-h-[38px] rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center cursor-pointer"
+                            className="min-w-[38px] min-h-[38px] rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 flex items-center justify-center cursor-pointer"
                           >
                             <Edit3 className="w-4 h-4" />
                           </button>
@@ -1195,25 +1195,25 @@ export function PersonalTab({
                             type="button"
                             aria-label={`Excluir ficha ${w.title}`}
                             onClick={() => handleDeleteWorkout(w.id)}
-                            className="min-w-[38px] min-h-[38px] rounded-xl bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center cursor-pointer"
+                            className="min-w-[38px] min-h-[38px] rounded-xl bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 text-red-600 dark:text-red-400 flex items-center justify-center cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
-                      <p className="text-xs text-zinc-500 mt-1">
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
                         {w.focus} · {w.estimatedMinutes} min · {DIFFICULTY_LABELS[w.difficulty]}
                       </p>
                     </div>
 
-                    <div className="pt-3 border-t border-zinc-100 flex items-center justify-between gap-3">
-                      <span className="text-xs font-medium text-zinc-700 tabular-nums">
+                    <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300 tabular-nums">
                         {w.exerciseCount} {w.exerciseCount === 1 ? 'exercício' : 'exercícios'}
                       </span>
                       <button
                         type="button"
                         onClick={() => setSelectedWorkoutId(w.id)}
-                        className="min-h-[40px] px-3.5 rounded-xl bg-[#111317] hover:bg-[#1B1F26] text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                        className="min-h-[40px] px-3.5 rounded-xl bg-[#111317] dark:bg-zinc-100 hover:bg-[#1B1F26] dark:hover:bg-white text-white dark:text-[#111317] text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                       >
                         Exercícios
                         <ChevronRight className="w-4 h-4" />
@@ -1230,23 +1230,23 @@ export function PersonalTab({
       {/* Create / Edit Manual Workout Plan Sheet / Modal */}
       {showWorkoutForm && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setShowWorkoutForm(false)}
         >
           <div
-            className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto pb-safe"
+            className="w-full sm:max-w-lg bg-white dark:bg-[#14171E] border border-transparent dark:border-zinc-800 rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
+            <div className="w-10 h-1.5 bg-zinc-300 dark:bg-zinc-700 rounded-full mx-auto mb-4 sm:hidden" />
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display text-lg font-semibold text-[#111317]">
+              <h3 className="font-display text-lg font-semibold text-[#111317] dark:text-zinc-100">
                 {editingWorkout ? 'Editar ficha de treino' : 'Criar ficha manual'}
               </h3>
               <button
                 type="button"
                 aria-label="Fechar"
                 onClick={() => setShowWorkoutForm(false)}
-                className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 flex items-center justify-center cursor-pointer"
+                className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1255,7 +1255,7 @@ export function PersonalTab({
             <form onSubmit={handleSaveWorkout} className="space-y-4">
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">Código</label>
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Código</label>
                   <input
                     type="text"
                     required
@@ -1263,11 +1263,11 @@ export function PersonalTab({
                     value={wCode}
                     onChange={(e) => setWCode(e.target.value)}
                     placeholder="A"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm font-mono uppercase"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm font-mono uppercase text-[#111317] dark:text-zinc-100"
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                     Título do treino
                   </label>
                   <input
@@ -1278,14 +1278,14 @@ export function PersonalTab({
                     value={wTitle}
                     onChange={(e) => setWTitle(e.target.value)}
                     placeholder="Ex.: Peito, Ombro e Tríceps"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">Foco principal</label>
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Foco principal</label>
                   <input
                     type="text"
                     required
@@ -1294,11 +1294,11 @@ export function PersonalTab({
                     value={wFocus}
                     onChange={(e) => setWFocus(e.target.value)}
                     placeholder="Ex.: Hipertrofia Superior"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                     Etiqueta de rodízio
                   </label>
                   <input
@@ -1309,18 +1309,18 @@ export function PersonalTab({
                     value={wSchedule}
                     onChange={(e) => setWSchedule(e.target.value)}
                     placeholder="Ex.: Rodízio A"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">Nível</label>
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Nível</label>
                   <select
                     value={wDifficulty}
                     onChange={(e) => setWDifficulty(e.target.value as DifficultyLevel)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm bg-white"
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 text-sm bg-white dark:bg-[#0B0D11] text-[#111317] dark:text-zinc-100"
                   >
                     <option value="iniciante">Iniciante</option>
                     <option value="intermediario">Intermediário</option>
@@ -1328,7 +1328,7 @@ export function PersonalTab({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">Duração (min)</label>
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Duração (min)</label>
                   <input
                     type="number"
                     required
@@ -1336,15 +1336,15 @@ export function PersonalTab({
                     max={180}
                     value={wMinutes}
                     onChange={(e) => setWMinutes(Number(e.target.value) || 45)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm font-mono tabular-nums text-[#111317] dark:text-zinc-100"
                   />
                 </div>
                 <div className="col-span-2 sm:col-span-1">
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">Capa visual</label>
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Capa visual</label>
                   <select
                     value={wCover}
                     onChange={(e) => setWCover(e.target.value as WorkoutCoverKey)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 text-sm bg-white"
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 text-sm bg-white dark:bg-[#0B0D11] text-[#111317] dark:text-zinc-100"
                   >
                     {COVER_OPTIONS.map((c) => (
                       <option key={c.key} value={c.key}>
@@ -1356,7 +1356,7 @@ export function PersonalTab({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                   Orientações gerais (opcional)
                 </label>
                 <textarea
@@ -1365,7 +1365,7 @@ export function PersonalTab({
                   value={wNotes}
                   onChange={(e) => setWNotes(e.target.value)}
                   placeholder="Ex.: Aquecimento articular de 5 minutos e controle na descida..."
-                  className="w-full p-3.5 rounded-xl border border-zinc-200 text-sm"
+                  className="w-full p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                 />
               </div>
 
