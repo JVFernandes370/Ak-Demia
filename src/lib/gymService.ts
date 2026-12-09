@@ -16,13 +16,17 @@ import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import {
   BLUEPRINT_LIMITS,
+  type ActiveWorkoutSession,
   type AthleteProfile,
   type BodyMetric,
   type DifficultyLevel,
+  type ExerciseRunSnapshot,
   type FeelingType,
   type Friendship,
+  type GeneratedNutritionResult,
   type GeneratedWorkoutDraft,
   type GoalType,
+  type NutritionPlan,
   type ReassessmentMonths,
   type SeasonInfo,
   type SeasonLeaderboardEntry,
@@ -48,12 +52,32 @@ function clampNumber(value: number, min: number, max: number, fallback: number):
   return Math.min(max, Math.max(min, value));
 }
 
-export function getTodayDateKey(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
+export function getDateKeyFromMs(ms: number): string {
+  const dt = new Date(Number.isFinite(ms) && ms > 0 ? ms : Date.now());
+  const year = dt.getFullYear();
+  const month = String(dt.getMonth() + 1).padStart(2, '0');
+  const day = String(dt.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+export function getTodayDateKey(): string {
+  return getDateKeyFromMs(Date.now());
+}
+
+export function getSessionStartedDateKey(
+  session: Pick<ActiveWorkoutSession, 'startedAtMs' | 'startedDateKey'>,
+): string {
+  if (session.startedDateKey && BLUEPRINT_LIMITS.dateKeyRegex.test(session.startedDateKey)) {
+    return session.startedDateKey;
+  }
+  return getDateKeyFromMs(session.startedAtMs);
+}
+
+export function isSessionFromToday(
+  session: Pick<ActiveWorkoutSession, 'startedAtMs' | 'startedDateKey'>,
+  todayKey = getTodayDateKey(),
+): boolean {
+  return getSessionStartedDateKey(session) === todayKey;
 }
 
 export function formatDateKeyBr(dateKey: string): string {
@@ -123,28 +147,64 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
   }
 }
 
+export function sanitizeBirthDate(value?: string | null): string {
+  const clean = (value || '').trim();
+  if (!clean || !BLUEPRINT_LIMITS.dateKeyRegex.test(clean)) return '';
+  const [y, m, d] = clean.split('-').map(Number);
+  if (y < 1920 || y > new Date().getFullYear() - 10) return '';
+  const dt = new Date(y, m - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return '';
+  return clean;
+}
+
+export function computeAgeFromBirthDate(birthDate?: string | null, fallbackAge = 26): number {
+  const safe = sanitizeBirthDate(birthDate);
+  if (!safe) return Math.round(clampNumber(fallbackAge, 12, 100, 26));
+  const [y, m, d] = safe.split('-').map(Number);
+  const now = new Date();
+  let age = now.getFullYear() - y;
+  const monthDiff = now.getMonth() + 1 - m;
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < d)) {
+    age -= 1;
+  }
+  return Math.round(clampNumber(age, 12, 100, fallbackAge));
+}
+
 export async function updateUserProfile(
   uid: string,
   updates: {
     displayName: string;
+    birthDate?: string;
     goal: GoalType;
     weeklyGoalDays: number;
     heightCm: number;
     age: number;
     reassessmentMonths?: ReassessmentMonths;
+    workoutReminderEnabled?: boolean;
+    friendRequestAlertsEnabled?: boolean;
+    reassessmentAlertsEnabled?: boolean;
   },
 ): Promise<void> {
   const path = `users/${uid}`;
   try {
     const safeMonths: ReassessmentMonths =
       updates.reassessmentMonths === 1 || updates.reassessmentMonths === 6 ? updates.reassessmentMonths : 3;
+    const safeBirthDate = sanitizeBirthDate(updates.birthDate);
+    const derivedAge = safeBirthDate
+      ? computeAgeFromBirthDate(safeBirthDate, updates.age)
+      : Math.round(clampNumber(updates.age, 12, 100, 26));
+
     await updateDoc(doc(db, 'users', uid), {
       displayName: clampString(updates.displayName, BLUEPRINT_LIMITS.displayNameMax, 'Atleta'),
+      birthDate: safeBirthDate,
       goal: updates.goal,
       weeklyGoalDays: Math.round(clampNumber(updates.weeklyGoalDays, 1, 7, 4)),
       heightCm: Number(clampNumber(updates.heightCm, 100, 250, 175).toFixed(1)),
-      age: Math.round(clampNumber(updates.age, 12, 100, 26)),
+      age: derivedAge,
       reassessmentMonths: safeMonths,
+      workoutReminderEnabled: updates.workoutReminderEnabled ?? true,
+      friendRequestAlertsEnabled: updates.friendRequestAlertsEnabled ?? true,
+      reassessmentAlertsEnabled: updates.reassessmentAlertsEnabled ?? true,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -192,6 +252,67 @@ export async function removeUserAvatar(uid: string): Promise<void> {
   const path = `users/${uid}/avatar/profile`;
   try {
     await deleteDoc(doc(db, 'users', uid, 'avatar', 'profile'));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function parseSessionExercises(
+  exercisesJson?: string | null,
+): Record<string, ExerciseRunSnapshot> {
+  if (!exercisesJson) return {};
+  try {
+    const parsed = JSON.parse(exercisesJson);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return parsed as Record<string, ExerciseRunSnapshot>;
+  } catch {
+    return {};
+  }
+}
+
+export async function saveActiveWorkoutSession(
+  uid: string,
+  payload: {
+    workoutId: string;
+    workoutCode: string;
+    workoutTitle: string;
+    status: 'active' | 'paused';
+    startedAtMs: number;
+    startedDateKey?: string;
+    elapsedSeconds: number;
+    exercises: Record<string, ExerciseRunSnapshot>;
+  },
+): Promise<void> {
+  const path = `users/${uid}/activeSession/current`;
+  const serialized = JSON.stringify(payload.exercises || {});
+  const safeJson = serialized.length <= 12000 ? serialized : '{}';
+  const safeStartedAtMs = Math.max(0, Math.round(payload.startedAtMs || Date.now()));
+  const safeStartedDateKey =
+    payload.startedDateKey && BLUEPRINT_LIMITS.dateKeyRegex.test(payload.startedDateKey)
+      ? payload.startedDateKey
+      : getDateKeyFromMs(safeStartedAtMs);
+  try {
+    await setDoc(doc(db, 'users', uid, 'activeSession', 'current'), {
+      ownerId: uid,
+      workoutId: payload.workoutId,
+      workoutCode: clampString(payload.workoutCode, BLUEPRINT_LIMITS.workoutCodeMax, 'A'),
+      workoutTitle: clampString(payload.workoutTitle, BLUEPRINT_LIMITS.workoutTitleMax, 'Treino'),
+      status: payload.status === 'active' ? 'active' : 'paused',
+      startedAtMs: safeStartedAtMs,
+      startedDateKey: safeStartedDateKey,
+      elapsedSeconds: Math.round(clampNumber(payload.elapsedSeconds, 0, 86400, 0)),
+      exercisesJson: safeJson,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function clearActiveWorkoutSession(uid: string): Promise<void> {
+  const path = `users/${uid}/activeSession/current`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'activeSession', 'current'));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -541,6 +662,8 @@ export async function logCompletedWorkout(
     workoutTitle: string;
     workoutCode: string;
     dateKey: string;
+    startedDateKey?: string;
+    countsForFoguinho?: boolean;
     durationMinutes: number;
     totalVolumeKg: number;
     completedExercises: number;
@@ -552,6 +675,11 @@ export async function logCompletedWorkout(
   const logId = makeDocId('log');
   const path = `users/${uid}/workoutLogs/${logId}`;
   const validDateKey = BLUEPRINT_LIMITS.dateKeyRegex.test(input.dateKey) ? input.dateKey : getTodayDateKey();
+  const validStartedDateKey =
+    input.startedDateKey && BLUEPRINT_LIMITS.dateKeyRegex.test(input.startedDateKey)
+      ? input.startedDateKey
+      : validDateKey;
+  const countsForFoguinho = input.countsForFoguinho !== false;
   try {
     await setDoc(doc(db, 'users', uid, 'workoutLogs', logId), {
       ownerId: uid,
@@ -559,6 +687,8 @@ export async function logCompletedWorkout(
       workoutTitle: clampString(input.workoutTitle, BLUEPRINT_LIMITS.workoutTitleMax, 'Treino Concluído'),
       workoutCode: clampString(input.workoutCode, BLUEPRINT_LIMITS.workoutCodeMax, 'A'),
       dateKey: validDateKey,
+      startedDateKey: validStartedDateKey,
+      countsForFoguinho,
       durationMinutes: Math.round(clampNumber(input.durationMinutes, 1, 300, 45)),
       totalVolumeKg: Number(clampNumber(input.totalVolumeKg, 0, 200000, 0).toFixed(1)),
       completedExercises: Math.round(clampNumber(input.completedExercises, 1, 50, 1)),
@@ -660,6 +790,69 @@ export interface WeekDayCell {
   workoutCode?: string;
 }
 
+export const FOGUINHO_MAX_INACTIVE_DAYS = 3;
+
+export function daysBetweenDateKeys(olderKey: string, newerKey: string): number {
+  const [y1, m1, d1] = olderKey.split('-').map(Number);
+  const [y2, m2, d2] = newerKey.split('-').map(Number);
+  const dt1 = new Date(y1, (m1 || 1) - 1, d1 || 1);
+  const dt2 = new Date(y2, (m2 || 1) - 1, d2 || 1);
+  return Math.round((dt2.getTime() - dt1.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+export function extractActiveFoguinhoLogs<T extends { dateKey: string }>(
+  logs: T[],
+  todayKey = getTodayDateKey(),
+): {
+  activeLogs: T[];
+  daysSinceLastWorkout: number | null;
+  daysUntilFoguinhoReset: number | null;
+  resetByInactivity: boolean;
+} {
+  if (logs.length === 0) {
+    return {
+      activeLogs: [],
+      daysSinceLastWorkout: null,
+      daysUntilFoguinhoReset: null,
+      resetByInactivity: false,
+    };
+  }
+
+  const sortedAsc = [...logs].sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+  const latest = sortedAsc[sortedAsc.length - 1];
+  const daysSinceLastWorkout = Math.max(0, daysBetweenDateKeys(latest.dateKey, todayKey));
+
+  if (daysSinceLastWorkout > FOGUINHO_MAX_INACTIVE_DAYS) {
+    return {
+      activeLogs: [],
+      daysSinceLastWorkout,
+      daysUntilFoguinhoReset: 0,
+      resetByInactivity: true,
+    };
+  }
+
+  const activeLogs: T[] = [latest];
+  let anchorDateKey = latest.dateKey;
+  for (let i = sortedAsc.length - 2; i >= 0; i -= 1) {
+    const candidate = sortedAsc[i];
+    const gap = daysBetweenDateKeys(candidate.dateKey, anchorDateKey);
+    if (gap <= FOGUINHO_MAX_INACTIVE_DAYS) {
+      activeLogs.push(candidate);
+      anchorDateKey = candidate.dateKey;
+    } else {
+      break;
+    }
+  }
+  activeLogs.reverse();
+
+  return {
+    activeLogs,
+    daysSinceLastWorkout,
+    daysUntilFoguinhoReset: Math.max(0, FOGUINHO_MAX_INACTIVE_DAYS - daysSinceLastWorkout),
+    resetByInactivity: false,
+  };
+}
+
 export interface TrainingStats {
   totalDaysTrained: number;
   monthDaysTrained: number;
@@ -667,6 +860,9 @@ export interface TrainingStats {
   weeklyGoalDays: number;
   weeklyCompletionPct: number;
   currentStreakDays: number;
+  daysSinceLastWorkout: number | null;
+  daysUntilFoguinhoReset: number | null;
+  foguinhoResetByInactivity: boolean;
   totalSessions: number;
   totalVolumeKg: number;
   totalMinutes: number;
@@ -728,16 +924,11 @@ export function computeTrainingStats(logs: WorkoutLog[], weeklyGoalDays: number)
     }
   });
 
-  // Consecutive trained days streak ending today or yesterday
-  let currentStreakDays = 0;
-  const cursor = new Date(todayMidnight.getTime());
-  if (!trainedDateSet.has(formatDate(cursor))) {
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  while (trainedDateSet.has(formatDate(cursor))) {
-    currentStreakDays += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
+  // Active foguinho streak: only same-day closed workouts score; stays alive for gaps <= 3 days, resets after >3 days inactive
+  const foguinhoEligibleLogs = logs.filter((l) => l.countsForFoguinho !== false);
+  const foguinhoWindow = extractActiveFoguinhoLogs(foguinhoEligibleLogs, todayKey);
+  const activeUniqueDays = new Set(foguinhoWindow.activeLogs.map((l) => l.dateKey));
+  const currentStreakDays = activeUniqueDays.size;
 
   const totalVolumeKg = logs.reduce((acc, l) => acc + (l.totalVolumeKg || 0), 0);
   const totalMinutes = logs.reduce((acc, l) => acc + (l.durationMinutes || 0), 0);
@@ -752,6 +943,9 @@ export function computeTrainingStats(logs: WorkoutLog[], weeklyGoalDays: number)
     weeklyGoalDays: safeGoal,
     weeklyCompletionPct: Math.min(100, Math.round((weekDaysTrained / safeGoal) * 100)),
     currentStreakDays,
+    daysSinceLastWorkout: foguinhoWindow.daysSinceLastWorkout,
+    daysUntilFoguinhoReset: foguinhoWindow.daysUntilFoguinhoReset,
+    foguinhoResetByInactivity: foguinhoWindow.resetByInactivity,
     totalSessions: logs.length,
     totalVolumeKg,
     totalMinutes,
@@ -1109,35 +1303,72 @@ export function computeSeasonProgress(
     workoutCode: string;
     dateKey: string;
     totalVolumeKg?: number;
+    countsForFoguinho?: boolean;
   },
 ): SeasonProgressInfo {
   const season = getCurrentSeasonInfo();
+  const todayKey = getTodayDateKey();
 
-  // Filter logs to the active 6-month season so levels & leaderboard reset automatically every 6 months
+  // Filter logs to the active 6-month season AND same-day foguinho-eligible logs
   const inSeasonLogs = logs.filter(
-    (l) => l.dateKey >= season.startDateKey && l.dateKey <= season.endDateKey,
+    (l) =>
+      l.dateKey >= season.startDateKey &&
+      l.dateKey <= season.endDateKey &&
+      l.countsForFoguinho !== false,
   );
 
-  const priorSeasonLogs = justLogged
+  const rawPriorSeasonLogs = justLogged
     ? inSeasonLogs.filter((l) => l.id !== justLogged.logId)
     : inSeasonLogs;
 
+  const justLoggedCounts = Boolean(justLogged && justLogged.countsForFoguinho !== false);
   const isJustLoggedInSeason = Boolean(
     justLogged &&
+      justLoggedCounts &&
       justLogged.dateKey >= season.startDateKey &&
       justLogged.dateKey <= season.endDateKey,
   );
 
-  const previousSeasonWorkouts = justLogged
-    ? priorSeasonLogs.length
-    : Math.max(0, inSeasonLogs.length - 1);
-  const seasonWorkouts = justLogged
-    ? priorSeasonLogs.length + (isJustLoggedInSeason ? 1 : 0)
-    : inSeasonLogs.length;
+  // Apply the >3-day inactivity foguinho reset rule to season score
+  const combinedForWindow: Array<{
+    dateKey: string;
+    workoutCode: string;
+    totalVolumeKg?: number;
+    createdSeconds: number;
+    isJustLogged?: boolean;
+  }> = [
+    ...rawPriorSeasonLogs.map((l) => ({
+      dateKey: l.dateKey,
+      workoutCode: l.workoutCode,
+      totalVolumeKg: l.totalVolumeKg,
+      createdSeconds: l.createdAt?.seconds ?? 0,
+    })),
+    ...(isJustLoggedInSeason && justLogged
+      ? [
+          {
+            dateKey: justLogged.dateKey,
+            workoutCode: justLogged.workoutCode,
+            totalVolumeKg: justLogged.totalVolumeKg ?? 0,
+            createdSeconds: Math.floor(Date.now() / 1000),
+            isJustLogged: true,
+          },
+        ]
+      : []),
+  ];
 
-  const seasonVolumeKg =
-    priorSeasonLogs.reduce((acc, l) => acc + (l.totalVolumeKg || 0), 0) +
-    (isJustLoggedInSeason ? justLogged?.totalVolumeKg || 0 : 0);
+  const foguinhoWindow = extractActiveFoguinhoLogs(combinedForWindow, todayKey);
+  const activeSeasonLogs = foguinhoWindow.activeLogs;
+
+  const priorActiveCount = justLogged
+    ? justLoggedCounts
+      ? activeSeasonLogs.filter((l) => !l.isJustLogged).length
+      : activeSeasonLogs.length
+    : Math.max(0, activeSeasonLogs.length - 1);
+
+  const previousSeasonWorkouts = priorActiveCount;
+  const seasonWorkouts = activeSeasonLogs.length;
+
+  const seasonVolumeKg = activeSeasonLogs.reduce((acc, l) => acc + (l.totalVolumeKg || 0), 0);
 
   const currentLevel = getSeasonLevelForWorkouts(seasonWorkouts);
   const previousLevel = getSeasonLevelForWorkouts(
@@ -1147,7 +1378,9 @@ export function computeSeasonProgress(
     SEASON_LEVELS.find((lvl) => lvl.level === ((currentLevel.level + 1) as SeasonLevelNumber)) ||
     null;
 
-  const leveledUp = Boolean(justLogged && currentLevel.level > previousLevel.level);
+  const leveledUp = Boolean(
+    justLogged && justLoggedCounts && currentLevel.level > previousLevel.level,
+  );
   const workoutsToNextLevel = nextLevel ? Math.max(0, nextLevel.minWorkouts - seasonWorkouts) : 0;
 
   let levelProgressPct = 100;
@@ -1161,14 +1394,16 @@ export function computeSeasonProgress(
   // 10-workout milestone tracker (10, 20, 30, 40...)
   const milestonesHit = Math.floor(seasonWorkouts / MILESTONE_STEP);
   const justHitMilestone = Boolean(
-    seasonWorkouts > 0 && seasonWorkouts % MILESTONE_STEP === 0,
+    (!justLogged || justLoggedCounts) &&
+      seasonWorkouts > 0 &&
+      seasonWorkouts % MILESTONE_STEP === 0,
   );
   const achievedMilestoneNumber = justHitMilestone ? seasonWorkouts : null;
   const milestoneProgress = seasonWorkouts % MILESTONE_STEP;
   const currentMilestoneTarget = (milestonesHit + 1) * MILESTONE_STEP;
   const workoutsToNextMilestone = MILESTONE_STEP - milestoneProgress;
 
-  // Cycle tracking scoped to the current 6-month season
+  // Cycle tracking scoped to the active foguinho run inside the 6-month season
   const canonical = [...workouts].sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
   const rawCodes =
     canonical.length > 0
@@ -1179,16 +1414,13 @@ export function computeSeasonProgress(
   const cycleCodes = Array.from(new Set(rawCodes));
   const cycleLength = Math.max(1, cycleCodes.length);
 
-  const chronologicalPrior = [...priorSeasonLogs].sort((a, b) => {
+  const chronologicalActive = [...activeSeasonLogs].sort((a, b) => {
     const cmp = a.dateKey.localeCompare(b.dateKey);
     if (cmp !== 0) return cmp;
-    return (a.createdAt?.seconds ?? 0) - (b.createdAt?.seconds ?? 0);
+    return a.createdSeconds - b.createdSeconds;
   });
 
-  const allEvents = [
-    ...chronologicalPrior.map((l) => l.workoutCode.toUpperCase()),
-    ...(isJustLoggedInSeason && justLogged ? [justLogged.workoutCode.toUpperCase()] : []),
-  ];
+  const allEvents = chronologicalActive.map((l) => l.workoutCode.toUpperCase());
 
   const validCodeSet = new Set(cycleCodes);
   let completedCyclesInSeason = 0;
@@ -1198,7 +1430,9 @@ export function computeSeasonProgress(
   if (cycleCodes.length > 0) {
     if (cycleLength === 1) {
       completedCyclesInSeason = Math.floor(allEvents.length / 3);
-      justCompletedCycle = Boolean(justLogged && allEvents.length > 0 && allEvents.length % 3 === 0);
+      justCompletedCycle = Boolean(
+        justLogged && justLoggedCounts && allEvents.length > 0 && allEvents.length % 3 === 0,
+      );
       if (allEvents.length > 0) seen = new Set(cycleCodes);
     } else {
       allEvents.forEach((code, idx) => {
@@ -1208,7 +1442,7 @@ export function computeSeasonProgress(
         }
         if (seen.size >= cycleLength) {
           completedCyclesInSeason += 1;
-          if (justLogged && isLast) {
+          if (justLogged && justLoggedCounts && isLast) {
             justCompletedCycle = true;
           } else {
             seen = new Set<string>();
@@ -1240,6 +1474,9 @@ export function computeSeasonProgress(
     completedCodesInCycle: Array.from(seen),
     justCompletedCycle,
     completedCyclesInSeason,
+    foguinhoResetByInactivity: foguinhoWindow.resetByInactivity,
+    daysSinceLastWorkout: foguinhoWindow.daysSinceLastWorkout,
+    daysUntilFoguinhoReset: foguinhoWindow.daysUntilFoguinhoReset,
   };
 }
 
@@ -1673,6 +1910,169 @@ export function getFriendOtherUserId(friendship: Friendship, myUid: string): str
 
 export function getFriendOtherName(friendship: Friendship, myUid: string): string {
   return friendship.requesterId === myUid ? friendship.recipientName : friendship.requesterName;
+}
+
+// --- AI Nutrition Plan Storage (users/{uid}/nutritionPlans/current) ---
+
+export async function fetchSavedNutritionPlan(uid: string): Promise<NutritionPlan | null> {
+  const path = `users/${uid}/nutritionPlans/current`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid, 'nutritionPlans', 'current'));
+    if (!snap.exists()) return null;
+    return snap.data() as NutritionPlan;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveNutritionPlan(
+  uid: string,
+  plan: GeneratedNutritionResult,
+): Promise<NutritionPlan> {
+  const path = `users/${uid}/nutritionPlans/current`;
+
+  const sanitizedMeals = (plan.meals || []).slice(0, 6).map((m, idx) => ({
+    name: clampString(m.name || '', 60, `Refeição ${idx + 1}`),
+    suggestedTime: clampString(m.suggestedTime || '', 30, `${7 + idx * 3}:00`),
+    purpose: clampString(m.purpose || '', 60, 'Refeição balanceada'),
+    approxCalories: Math.round(clampNumber(m.approxCalories, 50, 2500, 450)),
+    proteinG: Math.round(clampNumber(m.proteinG, 0, 150, 30)),
+    carbsG: Math.round(clampNumber(m.carbsG, 0, 300, 45)),
+    fatG: Math.round(clampNumber(m.fatG, 0, 120, 14)),
+    foods: (m.foods || [])
+      .map((f) => clampString(f, 160, ''))
+      .filter(Boolean)
+      .slice(0, 10),
+    swapOptions: (m.swapOptions || [])
+      .map((s) => clampString(s, 160, ''))
+      .filter(Boolean)
+      .slice(0, 5),
+    prepTip: clampString(m.prepTip || '', 240, 'Prefira preparos cozidos, assados ou grelhados.'),
+  }));
+
+  const sanitizedSupplements = (plan.supplements || [])
+    .slice(0, 8)
+    .map((s) => ({
+      name: clampString(s.name || '', 60, ''),
+      dosage: clampString(s.dosage || '', 80, 'Conforme orientação'),
+      timing: clampString(s.timing || '', 80, 'Diariamente'),
+      purpose: clampString(s.purpose || '', 220, 'Apoio à rotina de treino'),
+      evidenceNote: clampString(s.evidenceNote || '', 140, 'Uso opcional'),
+    }))
+    .filter((s) => s.name.length > 0);
+
+  const sanitizedGuidelines = (plan.healthGuidelines || [])
+    .slice(0, 8)
+    .map((g) => ({
+      title: clampString(g.title || '', 80, ''),
+      guidance: clampString(g.guidance || '', 320, ''),
+      reference: clampString(
+        g.reference || '',
+        120,
+        'Ministério da Saúde — Guia Alimentar para a População Brasileira',
+      ),
+    }))
+    .filter((g) => g.title.length > 0 && g.guidance.length > 0);
+
+  if (sanitizedGuidelines.length === 0) {
+    sanitizedGuidelines.push({
+      title: 'Priorize alimentos in natura',
+      guidance:
+        'Faça de alimentos in natura ou minimamente processados a base da alimentação diária.',
+      reference: 'Ministério da Saúde — Guia Alimentar para a População Brasileira',
+    });
+  }
+
+  const sanitizedShopping = (plan.shoppingList || [])
+    .map((item) => clampString(item, 100, ''))
+    .filter(Boolean)
+    .slice(0, 35);
+
+  const sanitizedAllergies = (plan.allergies || [])
+    .map((a) => clampString(a, 40, ''))
+    .filter(Boolean)
+    .slice(0, 8) as NutritionPlan['allergies'];
+
+  const sanitizedComorbidities = (plan.comorbidities || [])
+    .map((c) => clampString(c, 40, ''))
+    .filter(Boolean)
+    .slice(0, 8) as NonNullable<NutritionPlan['comorbidities']>;
+
+  const payload = {
+    ownerId: uid,
+    goal: plan.goal,
+    mealsPerDay: Math.round(clampNumber(plan.mealsPerDay, 3, 6, 4)),
+    budgetTier: plan.budgetTier,
+    monthlyBudgetBrl: Math.round(clampNumber(plan.monthlyBudgetBrl, 0, 20000, 0)),
+    dietaryStyle: plan.dietaryStyle,
+    allergies: sanitizedAllergies,
+    allergyNotes: clampString(plan.allergyNotes || '', 240, ''),
+    comorbidities: sanitizedComorbidities,
+    comorbidityNotes: clampString(plan.comorbidityNotes || '', 240, ''),
+    supplementPreference: plan.supplementPreference,
+    trainingTime: plan.trainingTime,
+    summary: clampString(
+      plan.summary || '',
+      600,
+      'Plano alimentar personalizado focado em alimentos in natura e consistência nos treinos.',
+    ),
+    dailyTargets: {
+      caloriesKcal: Math.round(clampNumber(plan.dailyTargets?.caloriesKcal, 900, 6000, 2200)),
+      proteinG: Math.round(clampNumber(plan.dailyTargets?.proteinG, 30, 400, 140)),
+      carbsG: Math.round(clampNumber(plan.dailyTargets?.carbsG, 20, 800, 240)),
+      fatG: Math.round(clampNumber(plan.dailyTargets?.fatG, 15, 250, 65)),
+      waterLiters: Number(clampNumber(plan.dailyTargets?.waterLiters, 1, 8, 2.8).toFixed(1)),
+      estimatedMonthlyCostLabel: clampString(
+        plan.dailyTargets?.estimatedMonthlyCostLabel || '',
+        80,
+        'Sob medida ao orçamento',
+      ),
+    },
+    meals: sanitizedMeals.length > 0
+      ? sanitizedMeals
+      : [
+          {
+            name: 'Refeição Principal',
+            suggestedTime: '12:00',
+            purpose: 'Base equilibrada',
+            approxCalories: 600,
+            proteinG: 40,
+            carbsG: 65,
+            fatG: 16,
+            foods: ['Arroz, feijão, frango grelhado e salada variada'],
+            swapOptions: [],
+            prepTip: 'Tempere com ervas naturais e azeite.',
+          },
+        ],
+    supplements: sanitizedSupplements,
+    healthGuidelines: sanitizedGuidelines,
+    shoppingList: sanitizedShopping,
+    disclaimer: clampString(
+      plan.disclaimer || '',
+      450,
+      'Este cardápio tem caráter educativo, baseado no Guia Alimentar para a População Brasileira (Ministério da Saúde) e diretrizes esportivas, e não substitui acompanhamento individualizado com nutricionista (CRN).',
+    ),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'users', uid, 'nutritionPlans', 'current'), payload);
+    return {
+      ...payload,
+      updatedAt: undefined,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteNutritionPlan(uid: string): Promise<void> {
+  const path = `users/${uid}/nutritionPlans/current`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'nutritionPlans', 'current'));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
 }
 
 

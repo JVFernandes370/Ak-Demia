@@ -1,6 +1,12 @@
-import { Check, Flame, Play, RefreshCw, Trophy } from 'lucide-react';
-import { getAthleteClassForLevel, type TrainingStats, type WorkoutRotationResult } from '../lib/gymService';
+import { AlertTriangle, Check, Flame, Play, RefreshCw, Trophy } from 'lucide-react';
+import {
+  getAthleteClassForLevel,
+  isSessionFromToday,
+  type TrainingStats,
+  type WorkoutRotationResult,
+} from '../lib/gymService';
 import type {
+  ActiveWorkoutSession,
   AthleteProfile,
   SeasonLeaderboardEntry,
   SeasonProgressInfo,
@@ -14,6 +20,7 @@ interface RodizioTabProps {
   stats: TrainingStats;
   rotation: WorkoutRotationResult;
   seasonProgress: SeasonProgressInfo;
+  activeSession: ActiveWorkoutSession | null;
   leaderboard: SeasonLeaderboardEntry[];
   loadingLeaderboard: boolean;
   isPublicInRanking: boolean;
@@ -32,6 +39,7 @@ export function RodizioTab({
   stats,
   rotation,
   seasonProgress,
+  activeSession,
   leaderboard,
   loadingLeaderboard,
   isPublicInRanking,
@@ -46,6 +54,10 @@ export function RodizioTab({
   const athleteClass = getAthleteClassForLevel(seasonProgress.currentLevel.level);
   const completedCycleSet = new Set(seasonProgress.completedCodesInCycle);
   const splitLabel = seasonProgress.cycleCodes.join('');
+  const activeSessionWorkout =
+    activeSession && isSessionFromToday(activeSession)
+      ? rotation.orderedWorkouts.find((w) => w.id === activeSession.workoutId) || null
+      : null;
 
   return (
     <div className="space-y-6 lg:space-y-8">
@@ -73,15 +85,25 @@ export function RodizioTab({
                 Mantenha o foguinho aceso
               </h1>
               <p className="text-xs sm:text-sm text-zinc-300 mt-1.5 max-w-2xl leading-relaxed">
-                Cada treino concluído alimenta o seu nível, avança o mostrador de meta de 10 em 10 e
-                soma pontos na competição de 6 meses. Tudo reinicia em{' '}
-                <span className="font-mono text-white">{seasonProgress.season.nextResetDateLabel}</span>.
+                Conclua e feche o treino <strong className="font-semibold text-white">no mesmo dia</strong> para somar ponto no foguinho, avançar de nível e competir no semestre (reset em{' '}
+                <span className="font-mono text-white">{seasonProgress.season.nextResetDateLabel}</span>
+                ). Se virar o dia aberto, o treino não pontua — e ao passar de{' '}
+                <strong className="font-semibold text-white">3 dias sem pontuar</strong>, o foguinho zera.
               </p>
             </div>
           </div>
 
           <div className="shrink-0">
-            {rotation.suggestedWorkout ? (
+            {activeSessionWorkout ? (
+              <button
+                type="button"
+                onClick={() => onSelectWorkout(activeSessionWorkout)}
+                className="w-full lg:w-auto min-h-[46px] px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                <span>Retomar Treino {activeSessionWorkout.code}</span>
+              </button>
+            ) : rotation.suggestedWorkout ? (
               <button
                 type="button"
                 onClick={() => onSelectWorkout(rotation.suggestedWorkout!)}
@@ -102,6 +124,28 @@ export function RodizioTab({
             )}
           </div>
         </div>
+
+        {/* 3-Day Inactivity Foguinho Alert / Reset Notice */}
+        {stats.foguinhoResetByInactivity ? (
+          <div className="relative mt-4 rounded-2xl bg-red-500/15 border border-red-400/35 px-4 py-3 flex items-center gap-2.5 text-xs text-red-100">
+            <AlertTriangle className="w-4 h-4 text-red-300 shrink-0" />
+            <span>
+              Passaram mais de 3 dias sem fechar treinos ({stats.daysSinceLastWorkout} dias) e o
+              foguinho foi zerado. Feche um treino hoje para reacender sua pontuação!
+            </span>
+          </div>
+        ) : stats.daysSinceLastWorkout !== null &&
+          stats.daysSinceLastWorkout >= 2 &&
+          stats.daysSinceLastWorkout <= 3 ? (
+          <div className="relative mt-4 rounded-2xl bg-amber-500/15 border border-amber-400/35 px-4 py-3 flex items-center gap-2.5 text-xs text-amber-100">
+            <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+            <span>
+              {stats.daysSinceLastWorkout === 3
+                ? 'Último dia! Feche um treino hoje para não zerar a pontuação do foguinho.'
+                : 'Você está há 2 dias sem fechar treino — feche até amanhã para manter o foguinho aceso.'}
+            </span>
+          </div>
+        ) : null}
 
         {/* 4-Column Season Summary Strip */}
         <div className="relative mt-5 pt-5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-4">

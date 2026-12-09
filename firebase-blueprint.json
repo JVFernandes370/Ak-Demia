@@ -42,6 +42,11 @@
           "type": "integer",
           "description": "Idade em anos (12 a 100)."
         },
+        "birthDate": {
+          "type": "string",
+          "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+          "description": "Data de nascimento no formato YYYY-MM-DD (opcional)."
+        },
         "trainerName": {
           "type": "string",
           "minLength": 0,
@@ -58,6 +63,18 @@
           "type": "integer",
           "enum": [1, 3, 6],
           "description": "Intervalo de aviso para reavaliação antropométrica periódica em meses (1, 3 ou 6)."
+        },
+        "workoutReminderEnabled": {
+          "type": "boolean",
+          "description": "Exibir lembrete diário de treino na tela inicial."
+        },
+        "friendRequestAlertsEnabled": {
+          "type": "boolean",
+          "description": "Exibir alertas de novos convites de amizade."
+        },
+        "reassessmentAlertsEnabled": {
+          "type": "boolean",
+          "description": "Exibir avisos de reavaliação antropométrica periódica."
         },
         "starterSeeded": {
           "type": "boolean",
@@ -333,6 +350,17 @@
         "status": {
           "type": "string",
           "enum": ["completed"]
+        },
+        "startedDateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Data local em que o treino foi aberto (YYYY-MM-DD)."
+        },
+        "countsForFoguinho": {
+          "type": "boolean",
+          "description": "Indica se o treino foi aberto e fechado no mesmo dia para contabilizar ponto no foguinho."
         },
         "createdAt": {
           "type": "string",
@@ -619,6 +647,217 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ActiveWorkoutSession": {
+      "title": "ActiveWorkoutSession",
+      "description": "Sessão de treino em andamento ou pausada, com registro da data de abertura para validar a regra do foguinho no mesmo dia.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workoutId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workoutCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10
+        },
+        "workoutTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused"]
+        },
+        "startedAtMs": {
+          "type": "number"
+        },
+        "startedDateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "elapsedSeconds": {
+          "type": "integer"
+        },
+        "exercisesJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workoutId",
+        "workoutCode",
+        "workoutTitle",
+        "status",
+        "startedAtMs",
+        "elapsedSeconds",
+        "exercisesJson",
+        "updatedAt"
+      ]
+    },
+    "NutritionPlan": {
+      "title": "NutritionPlan",
+      "description": "Plano alimentar personalizado gerado pelo Personal IA com base no Guia Alimentar para a População Brasileira (Ministério da Saúde) e diretrizes de nutrição esportiva.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "goal": {
+          "type": "string",
+          "enum": ["hipertrofia", "emagrecimento", "definicao", "forca", "resistencia", "saude"]
+        },
+        "mealsPerDay": {
+          "type": "integer"
+        },
+        "budgetTier": {
+          "type": "string",
+          "enum": ["economico", "moderado", "flexivel"]
+        },
+        "monthlyBudgetBrl": {
+          "type": "integer"
+        },
+        "dietaryStyle": {
+          "type": "string",
+          "enum": ["onivoro", "sem_carne_vermelha", "vegetariano", "vegano", "low_carb"]
+        },
+        "allergies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "allergyNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "comorbidities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "description": "Comorbidades ou condições de saúde informadas (diabetes, hipertensão, tireoide etc.)."
+        },
+        "comorbidityNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Outras comorbidades ou observações de saúde."
+        },
+        "supplementPreference": {
+          "type": "string",
+          "enum": ["nenhum", "basico", "completo"]
+        },
+        "trainingTime": {
+          "type": "string",
+          "enum": ["manha", "tarde", "noite", "variavel"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "dailyTargets": {
+          "type": "object",
+          "properties": {
+            "caloriesKcal": { "type": "integer" },
+            "proteinG": { "type": "integer" },
+            "carbsG": { "type": "integer" },
+            "fatG": { "type": "integer" },
+            "waterLiters": { "type": "number" },
+            "estimatedMonthlyCostLabel": { "type": "string", "minLength": 2, "maxLength": 80 }
+          },
+          "required": [
+            "caloriesKcal",
+            "proteinG",
+            "carbsG",
+            "fatG",
+            "waterLiters",
+            "estimatedMonthlyCostLabel"
+          ]
+        },
+        "meals": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "supplements": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "healthGuidelines": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "shoppingList": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "disclaimer": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 450
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "goal",
+        "mealsPerDay",
+        "budgetTier",
+        "monthlyBudgetBrl",
+        "dietaryStyle",
+        "allergies",
+        "allergyNotes",
+        "supplementPreference",
+        "trainingTime",
+        "summary",
+        "dailyTargets",
+        "meals",
+        "supplements",
+        "healthGuidelines",
+        "shoppingList",
+        "disclaimer",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -629,6 +868,14 @@
     "/users/{userId}/avatar/{avatarId}": {
       "schema": { "$ref": "#/entities/UserAvatar" },
       "description": "Foto de perfil compactada isolada do documento do usuário."
+    },
+    "/users/{userId}/activeSession/{sessionId}": {
+      "schema": { "$ref": "#/entities/ActiveWorkoutSession" },
+      "description": "Sessão de treino ativa ou pausada do usuário (documento único 'current')."
+    },
+    "/users/{userId}/nutritionPlans/{planId}": {
+      "schema": { "$ref": "#/entities/NutritionPlan" },
+      "description": "Plano alimentar ativo gerado pelo Personal IA (documento único 'current')."
     },
     "/users/{userId}/workouts/{workoutId}": {
       "schema": { "$ref": "#/entities/WorkoutPlan" },

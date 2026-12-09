@@ -11,12 +11,16 @@ import {
   Dumbbell,
   Edit3,
   Loader2,
+  Lock,
   Plus,
   ShieldAlert,
+  Sparkles,
   Trash2,
+  Utensils,
   X,
 } from 'lucide-react';
 import { auth } from '../lib/firebase';
+import { NutritionSection } from './NutritionSection';
 import {
   DIFFICULTY_LABELS,
   type BodyMetric,
@@ -48,6 +52,7 @@ interface PersonalTabProps {
   onSeedStarter: () => Promise<void>;
   onClearInitialWorkout: () => void;
   onProgramApplied: (msg: string) => void;
+  onGoToWorkouts: () => void;
 }
 
 const COVER_OPTIONS: { key: WorkoutCoverKey; label: string }[] = [
@@ -100,7 +105,12 @@ export function PersonalTab({
   onSeedStarter,
   onClearInitialWorkout,
   onProgramApplied,
+  onGoToWorkouts,
 }: PersonalTabProps) {
+  const [activeSection, setActiveSection] = useState<'treinos' | 'nutricao'>('treinos');
+  const [justAppliedWorkout, setJustAppliedWorkout] = useState<boolean>(false);
+  const [showAiWorkoutBuilder, setShowAiWorkoutBuilder] = useState<boolean>(workouts.length === 0);
+
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<string | null>(initialWorkoutId || null);
   const [exercises, setExercises] = useState<WorkoutExercise[]>([]);
   const [loadingExercises, setLoadingExercises] = useState(false);
@@ -150,10 +160,17 @@ export function PersonalTab({
 
   useEffect(() => {
     if (initialWorkoutId) {
+      setActiveSection('treinos');
       setSelectedWorkoutId(initialWorkoutId);
       onClearInitialWorkout();
     }
   }, [initialWorkoutId, onClearInitialWorkout]);
+
+  useEffect(() => {
+    if (workouts.length === 0) {
+      setShowAiWorkoutBuilder(true);
+    }
+  }, [workouts.length]);
 
   const loadExercisesFor = async (workoutId: string) => {
     setLoadingExercises(true);
@@ -254,6 +271,8 @@ export function PersonalTab({
         existingWorkouts: workouts,
       });
       setGeneratedPlan(null);
+      setJustAppliedWorkout(true);
+      setShowAiWorkoutBuilder(false);
       onProgramApplied(
         replaceExisting
           ? 'Novo plano de treino da IA aplicado ao seu rodízio!'
@@ -758,47 +777,168 @@ export function PersonalTab({
     );
   }
 
-  // --- Main Personal IA Builder + Existing Workouts Overview ---
+  // --- Main Personal IA Hub: Treinos (Montar/Modificar/Alterar) + Nutrição (Cardápio IA) ---
+  const hasWorkouts = workouts.length > 0;
+
   return (
     <div className="space-y-6 lg:space-y-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-[#D94618]">Assistente Inteligente de Treinos</p>
+          <p className="text-xs font-medium text-[#D94618]">
+            Assistente Inteligente de Treino e Nutrição
+          </p>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#111317] dark:text-zinc-100 tracking-tight mt-0.5">
             Personal IA
           </h1>
           <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-            Toque nas opções abaixo para a IA montar suas fichas rotativas com segurança.
+            {activeSection === 'treinos'
+              ? hasWorkouts
+                ? 'Modifique suas fichas ativas ou gere um novo plano de treino com IA.'
+                : 'Toque nas opções abaixo para a IA montar suas fichas rotativas com segurança.'
+              : 'Monte um cardápio prático baseado no Ministério da Saúde e em nutrição esportiva.'}
           </p>
         </div>
+
+        {activeSection === 'treinos' && (
+          <div className="flex items-center gap-2 shrink-0">
+            {hasWorkouts && (
+              <button
+                type="button"
+                onClick={() => setShowAiWorkoutBuilder((prev) => !prev)}
+                className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
+                  showAiWorkoutBuilder
+                    ? 'bg-[#111317] dark:bg-zinc-100 text-white dark:text-[#111317]'
+                    : 'bg-[#D94618] hover:bg-[#BF3B12] text-white'
+                }`}
+              >
+                <Sparkles className="w-4 h-4" />
+                {showAiWorkoutBuilder ? 'Ocultar gerador IA' : 'Novo treino com IA'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openCreateWorkout}
+              className="min-h-[44px] px-4 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[#111317] dark:text-zinc-100 text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              Ficha manual
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Section Switcher: Treinos | Nutrição (always visible when user has workouts or anytime to explore) */}
+      <div
+        role="tablist"
+        aria-label="Seções do Personal IA"
+        className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-zinc-100 dark:bg-[#14171E] border border-zinc-200/80 dark:border-zinc-800 max-w-xl"
+      >
         <button
           type="button"
-          onClick={openCreateWorkout}
-          className="min-h-[44px] px-4 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[#111317] dark:text-zinc-100 text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+          role="tab"
+          aria-selected={activeSection === 'treinos'}
+          onClick={() => setActiveSection('treinos')}
+          className={`min-h-[46px] px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            activeSection === 'treinos'
+              ? 'bg-white dark:bg-[#1E2330] text-[#111317] dark:text-white shadow-xs'
+              : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-200'
+          }`}
         >
-          <Plus className="w-4 h-4" />
-          Ficha manual
+          <Dumbbell className={`w-4 h-4 ${activeSection === 'treinos' ? 'text-[#D94618]' : ''}`} />
+          <span>Treinos</span>
+          {hasWorkouts && (
+            <span className="text-[11px] font-mono text-zinc-400 dark:text-zinc-500 tabular-nums">
+              · {workouts.length}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === 'nutricao'}
+          onClick={() => setActiveSection('nutricao')}
+          className={`min-h-[46px] px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            activeSection === 'nutricao'
+              ? 'bg-white dark:bg-[#1E2330] text-[#111317] dark:text-white shadow-xs'
+              : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-200'
+          }`}
+        >
+          {Boolean(latestMetric?.weightKg && latestMetric?.heightCm) ? (
+            <Utensils className={`w-4 h-4 ${activeSection === 'nutricao' ? 'text-[#0D9488]' : ''}`} />
+          ) : (
+            <Lock className={`w-4 h-4 ${activeSection === 'nutricao' ? 'text-[#D94618]' : 'text-zinc-400'}`} />
+          )}
+          <span>Nutrição</span>
         </button>
       </div>
 
-      {/* Main Responsive Split: Left AI Questionnaire, Right Preview / Active Workouts */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Button-Only AI Questionnaire */}
-        <section className="lg:col-span-7 bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 space-y-6">
-          <div className="flex items-center gap-3 pb-4 border-b border-zinc-100 dark:border-zinc-800">
-            <div className="w-10 h-10 rounded-xl bg-[#111317] dark:bg-zinc-100 text-white dark:text-[#111317] flex items-center justify-center shrink-0">
-              <Bot className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="font-display text-base sm:text-lg font-semibold text-[#111317] dark:text-zinc-100">
-                Questionário rápido de prescrição
-              </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Apenas selecione nos botões — sem precisar digitar nada.
-              </p>
-            </div>
+      {/* Post-Workout Generation Banner inviting user to Nutrição or Treinos */}
+      {justAppliedWorkout && activeSection === 'treinos' && (
+        <section className="rounded-3xl bg-[#111317] dark:bg-[#14171E] border border-[#0D9488]/40 text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-[#5EEAD4] flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4" />
+              Treino pronto no seu rodízio
+            </p>
+            <h2 className="font-display text-base sm:text-lg font-semibold text-white">
+              Agora complete sua rotina com um cardápio inteligente
+            </h2>
+            <p className="text-xs text-zinc-300 leading-relaxed max-w-xl">
+              Você pode ajustar suas fichas abaixo ou ir direto para a área de Nutrição para montar um plano alimentar alinhado ao seu objetivo e orçamento.
+            </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSection('nutricao');
+                setJustAppliedWorkout(false);
+              }}
+              className="min-h-[44px] px-4 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Utensils className="w-4 h-4" />
+              Montar cardápio na Nutrição
+            </button>
+            <button
+              type="button"
+              onClick={onGoToWorkouts}
+              className="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              Ir para aba Treinos
+            </button>
+          </div>
+        </section>
+      )}
+
+      {activeSection === 'nutricao' ? (
+        <NutritionSection
+          uid={uid}
+          profile={profile}
+          latestMetric={latestMetric}
+          activeWorkoutsCount={workouts.length}
+        />
+      ) : (
+        <>
+          {/* Main Responsive Split: Left AI Questionnaire (when open or empty), Right Preview / Active Workouts */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Button-Only AI Questionnaire */}
+            {(showAiWorkoutBuilder || !hasWorkouts) && (
+            <section className="lg:col-span-7 bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 space-y-6">
+              <div className="flex items-center gap-3 pb-4 border-b border-zinc-100 dark:border-zinc-800">
+                <div className="w-10 h-10 rounded-xl bg-[#111317] dark:bg-zinc-100 text-white dark:text-[#111317] flex items-center justify-center shrink-0">
+                  <Bot className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-base sm:text-lg font-semibold text-[#111317] dark:text-zinc-100">
+                    Questionário rápido de prescrição
+                  </h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Apenas selecione nos botões — sem precisar digitar nada.
+                  </p>
+                </div>
+              </div>
 
           {/* 1. Objetivo */}
           <div>
@@ -1043,9 +1183,10 @@ export function PersonalTab({
             )}
           </button>
         </section>
+            )}
 
-        {/* Right Column: Generated AI Plan Preview + Active Workout List */}
-        <div className="lg:col-span-5 space-y-5">
+        {/* Right Column (expands to full 12 cols when AI builder is collapsed): Generated AI Plan Preview + Active Workout List */}
+        <div className={`${showAiWorkoutBuilder || !hasWorkouts ? 'lg:col-span-5' : 'lg:col-span-12'} space-y-5`}>
           {/* AI Result Preview Card */}
           {generatedPlan && (
             <section className="bg-[#111317] dark:bg-[#14171E] dark:border dark:border-zinc-800 text-white rounded-3xl p-5 space-y-4">
@@ -1166,7 +1307,13 @@ export function PersonalTab({
                 </button>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div
+                className={
+                  showAiWorkoutBuilder || !hasWorkouts
+                    ? 'space-y-3'
+                    : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4'
+                }
+              >
                 {workouts.map((w) => (
                   <div
                     key={w.id}
@@ -1224,8 +1371,37 @@ export function PersonalTab({
               </div>
             )}
           </section>
+
+          {/* Compact Nutrition Callout when viewing active workouts */}
+          {hasWorkouts && !justAppliedWorkout && (
+            <section className="rounded-3xl border border-[#0D9488]/30 bg-[#0D9488]/6 dark:bg-[#0D9488]/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-[#0D9488]/15 text-[#0D9488] flex items-center justify-center shrink-0">
+                  <Utensils className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-semibold text-[#111317] dark:text-zinc-100">
+                    Potencialize seus treinos com Nutrição IA
+                  </h3>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-0.5 leading-relaxed">
+                    Monte um cardápio alinhado ao seu objetivo, número de refeições, orçamento mensal e preferências de suplementação.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveSection('nutricao')}
+                className="min-h-[44px] px-4 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                Abrir Nutrição
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </section>
+          )}
         </div>
       </div>
+        </>
+      )}
 
       {/* Create / Edit Manual Workout Plan Sheet / Modal */}
       {showWorkoutForm && (

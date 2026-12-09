@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { auth, googleProvider } from '../lib/firebase';
 import { APP_IMAGES } from '../data/starterProgram';
+import { BrandLogo } from './BrandLogo';
 import { ResilientImage } from './ResilientImage';
 
 interface AuthScreenProps {
@@ -131,7 +132,12 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
     return (
       <div className="min-h-screen bg-[#F6F7F8] dark:bg-[#0B0D11] flex items-center justify-center p-5 transition-colors">
         <div className="w-full max-w-md bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200 dark:border-zinc-800 p-6 sm:p-8">
-          <p className="font-display text-lg font-bold tracking-tight text-[#111317] dark:text-zinc-100 mb-6">ForjaFit</p>
+          <div className="mb-6">
+            <BrandLogo
+              size="md"
+              wordmarkClassName="font-display text-lg font-bold tracking-tight text-[#111317] dark:text-zinc-100"
+            />
+          </div>
           <div className="w-12 h-12 rounded-2xl bg-[#0D9488]/10 text-[#0D9488] flex items-center justify-center mb-4">
             <Mail className="w-6 h-6" />
           </div>
@@ -209,7 +215,10 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
 
         <div className="relative z-10 h-full flex flex-col justify-between p-5 sm:p-8 lg:p-14 text-white">
           <div className="flex items-center justify-between">
-            <span className="font-display text-xl sm:text-2xl font-bold tracking-tight">ForjaFit</span>
+            <BrandLogo
+              size="md"
+              wordmarkClassName="font-display text-xl sm:text-2xl font-bold tracking-tight text-white"
+            />
             <span className="text-[11px] sm:text-xs text-zinc-300 tracking-wide">
               Personal IA · Evolução Física
             </span>

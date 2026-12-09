@@ -46,9 +46,13 @@ export interface UserProfile {
   weeklyGoalDays: number;
   heightCm: number;
   age: number;
+  birthDate?: string;
   trainerName: string;
   trainerCref: string;
   reassessmentMonths?: ReassessmentMonths;
+  workoutReminderEnabled?: boolean;
+  friendRequestAlertsEnabled?: boolean;
+  reassessmentAlertsEnabled?: boolean;
   starterSeeded: boolean;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
@@ -109,6 +113,8 @@ export interface WorkoutLog {
   exerciseSummary: string;
   feeling: FeelingType;
   status: 'completed';
+  startedDateKey?: string;
+  countsForFoguinho?: boolean;
   createdAt?: Timestamp;
 }
 
@@ -229,6 +235,9 @@ export interface SeasonProgressInfo {
   completedCodesInCycle: string[];
   justCompletedCycle: boolean;
   completedCyclesInSeason: number;
+  foguinhoResetByInactivity?: boolean;
+  daysSinceLastWorkout?: number | null;
+  daysUntilFoguinhoReset?: number | null;
 }
 
 export interface SeasonLeaderboardEntry {
@@ -274,5 +283,128 @@ export interface Friendship {
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
+
+export type ExerciseRunStatus = 'idle' | 'active' | 'paused' | 'completed';
+
+export interface ExerciseRunSnapshot {
+  status: ExerciseRunStatus;
+  completedSets: boolean[];
+  actualWeightKg: number;
+  actualReps: number;
+}
+
+export interface ActiveWorkoutSession {
+  ownerId: string;
+  workoutId: string;
+  workoutCode: string;
+  workoutTitle: string;
+  status: 'active' | 'paused';
+  startedAtMs: number;
+  startedDateKey?: string;
+  elapsedSeconds: number;
+  exercisesJson: string;
+  updatedAt?: Timestamp;
+}
+
+export type NutritionGoalType =
+  | 'hipertrofia'
+  | 'emagrecimento'
+  | 'definicao'
+  | 'forca'
+  | 'resistencia'
+  | 'saude';
+
+export type NutritionBudgetTier = 'economico' | 'moderado' | 'flexivel';
+
+export type NutritionDietaryStyle =
+  | 'onivoro'
+  | 'sem_carne_vermelha'
+  | 'vegetariano'
+  | 'vegano'
+  | 'low_carb';
+
+export type NutritionAllergyKey =
+  | 'lactose'
+  | 'gluten'
+  | 'ovo'
+  | 'amendoim_castanhas'
+  | 'frutos_do_mar'
+  | 'soja'
+  | 'peixe';
+
+export type NutritionComorbidityKey =
+  | 'diabetes'
+  | 'hipertensao'
+  | 'tireoide'
+  | 'colesterol_alto'
+  | 'gastrite_refluxo'
+  | 'resistencia_insulina'
+  | 'renal';
+
+export type NutritionSupplementPreference = 'nenhum' | 'basico' | 'completo';
+
+export type NutritionTrainingTime = 'manha' | 'tarde' | 'noite' | 'variavel';
+
+export interface NutritionDailyTargets {
+  caloriesKcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  waterLiters: number;
+  estimatedMonthlyCostLabel: string;
+}
+
+export interface NutritionMeal {
+  name: string;
+  suggestedTime: string;
+  purpose: string;
+  approxCalories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  foods: string[];
+  swapOptions: string[];
+  prepTip: string;
+}
+
+export interface NutritionSupplement {
+  name: string;
+  dosage: string;
+  timing: string;
+  purpose: string;
+  evidenceNote: string;
+}
+
+export interface NutritionGuideline {
+  title: string;
+  guidance: string;
+  reference: string;
+}
+
+export interface NutritionPlan {
+  ownerId: string;
+  goal: NutritionGoalType;
+  mealsPerDay: number;
+  budgetTier: NutritionBudgetTier;
+  monthlyBudgetBrl: number;
+  dietaryStyle: NutritionDietaryStyle;
+  allergies: NutritionAllergyKey[];
+  allergyNotes: string;
+  comorbidities?: NutritionComorbidityKey[];
+  comorbidityNotes?: string;
+  supplementPreference: NutritionSupplementPreference;
+  trainingTime: NutritionTrainingTime;
+  summary: string;
+  dailyTargets: NutritionDailyTargets;
+  meals: NutritionMeal[];
+  supplements: NutritionSupplement[];
+  healthGuidelines: NutritionGuideline[];
+  shoppingList: string[];
+  disclaimer: string;
+  updatedAt?: Timestamp;
+}
+
+export type GeneratedNutritionResult = Omit<NutritionPlan, 'ownerId' | 'updatedAt'>;
+
 
 

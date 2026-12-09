@@ -1,26 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   CalendarCheck2,
   Check,
   ChevronRight,
+  Clock,
   Flame,
+  Pause,
   Play,
   RefreshCw,
   Shuffle,
-  Trophy,
+  X,
 } from 'lucide-react';
 import { getCoverImage } from '../data/starterProgram';
 import { pickNextGymQuote, type GymQuote } from '../data/gymQuotes';
 import {
   DIFFICULTY_LABELS,
   GOAL_LABELS,
-  type SeasonLevelNumber,
+  type ActiveWorkoutSession,
   type SeasonProgressInfo,
   type UserProfile,
   type WorkoutPlan,
 } from '../types/gym';
 import {
+  formatShortDateBr,
   getAthleteClassForLevel,
+  getSessionStartedDateKey,
+  isSessionFromToday,
+  parseSessionExercises,
   type TrainingStats,
   type WorkoutRotationResult,
 } from '../lib/gymService';
@@ -31,16 +38,15 @@ interface WorkoutsTabProps {
   rotation: WorkoutRotationResult;
   stats: TrainingStats;
   seasonProgress: SeasonProgressInfo;
+  activeSession: ActiveWorkoutSession | null;
   loadingWorkouts: boolean;
   seeding: boolean;
   accessKey: number;
-  nextPreviewLevel: SeasonLevelNumber;
   onSelectWorkout: (workout: WorkoutPlan) => void;
+  onDiscardActiveSession: () => Promise<void>;
   onSeedStarter: () => Promise<void>;
   onGoToPersonal: () => void;
   onGoToRodizio: () => void;
-  onPreviewWorkoutAnimation: () => void;
-  onPreviewCycleAnimation: () => void;
 }
 
 export function WorkoutsTab({
@@ -48,22 +54,45 @@ export function WorkoutsTab({
   rotation,
   stats,
   seasonProgress,
+  activeSession,
   loadingWorkouts,
   seeding,
   accessKey,
-  nextPreviewLevel,
   onSelectWorkout,
+  onDiscardActiveSession,
   onSeedStarter,
   onGoToPersonal,
   onGoToRodizio,
-  onPreviewWorkoutAnimation,
-  onPreviewCycleAnimation,
 }: WorkoutsTabProps) {
   const firstName = profile.displayName.split(' ')[0] || 'Atleta';
   const { suggestedWorkout, orderedWorkouts, trainedToday, rotationReason } = rotation;
   const [quote, setQuote] = useState<GymQuote>(() => pickNextGymQuote());
   const lastAccessKeyRef = useRef(accessKey);
   const athleteClass = getAthleteClassForLevel(seasonProgress.currentLevel.level);
+
+  const activeSessionWorkout = useMemo(() => {
+    if (!activeSession) return null;
+    return orderedWorkouts.find((w) => w.id === activeSession.workoutId) || null;
+  }, [activeSession, orderedWorkouts]);
+
+  const activeSessionIsToday = useMemo(() => {
+    if (!activeSession) return false;
+    return isSessionFromToday(activeSession);
+  }, [activeSession]);
+
+  const activeSessionStartedLabel = useMemo(() => {
+    if (!activeSession) return '';
+    return formatShortDateBr(getSessionStartedDateKey(activeSession));
+  }, [activeSession]);
+
+  const activeSessionProgress = useMemo(() => {
+    if (!activeSession) return null;
+    const map = parseSessionExercises(activeSession.exercisesJson);
+    const values = Object.values(map);
+    const completed = values.filter((v) => v.status === 'completed').length;
+    const total = values.length || activeSessionWorkout?.exerciseCount || 0;
+    return { completed, total };
+  }, [activeSession, activeSessionWorkout]);
 
   useEffect(() => {
     if (accessKey !== lastAccessKeyRef.current) {
@@ -94,7 +123,16 @@ export function WorkoutsTab({
               Olá, {firstName}
             </h1>
           </div>
-          {suggestedWorkout ? (
+          {activeSessionWorkout && activeSessionIsToday ? (
+            <button
+              type="button"
+              onClick={() => onSelectWorkout(activeSessionWorkout)}
+              className="min-h-[44px] px-4 lg:px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              Retomar {activeSessionWorkout.code}
+            </button>
+          ) : suggestedWorkout ? (
             <button
               type="button"
               onClick={() => onSelectWorkout(suggestedWorkout)}
@@ -114,6 +152,78 @@ export function WorkoutsTab({
             </button>
           )}
         </div>
+
+        {/* Active/Paused Workout Banner (Same-Day vs Previous-Day Expired Notice) */}
+        {activeSession && activeSessionWorkout && (
+          <div
+            className={`mb-4 rounded-2xl border px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              activeSessionIsToday
+                ? 'border-amber-400/70 dark:border-amber-600/70 bg-amber-50/90 dark:bg-amber-950/35'
+                : 'border-zinc-300/90 dark:border-zinc-700 bg-zinc-100/90 dark:bg-[#1B1F29]'
+            }`}
+          >
+            <div className="min-w-0">
+              <p
+                className={`text-xs font-semibold flex items-center gap-1.5 ${
+                  activeSessionIsToday
+                    ? 'text-amber-900 dark:text-amber-200'
+                    : 'text-[#111317] dark:text-zinc-100'
+                }`}
+              >
+                {activeSessionIsToday ? (
+                  <Pause className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Clock className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                )}
+                <span>
+                  {activeSessionIsToday
+                    ? `Treino ${activeSessionWorkout.code} pausado hoje · ${activeSessionProgress?.completed ?? 0}/${activeSessionProgress?.total ?? activeSessionWorkout.exerciseCount} exercícios concluídos`
+                    : `Treino ${activeSessionWorkout.code} aberto em ${activeSessionStartedLabel} · virou o dia`}
+                </span>
+              </p>
+              <p
+                className={`text-xs mt-0.5 ${
+                  activeSessionIsToday
+                    ? 'text-amber-800/90 dark:text-amber-300/90'
+                    : 'text-zinc-600 dark:text-zinc-400'
+                }`}
+              >
+                {activeSessionIsToday ? (
+                  <>
+                    Feche <strong className="font-semibold">{activeSessionWorkout.title}</strong> ainda hoje para pontuar no foguinho — ou abra qualquer outra ficha normalmente.
+                  </>
+                ) : (
+                  <>
+                    Como não foi fechado no mesmo dia, concluir esta pausa não aumenta o foguinho. Você pode retomar para salvar no histórico ou iniciar qualquer ficha de hoje.
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => onSelectWorkout(activeSessionWorkout)}
+                className={`min-h-[42px] px-4 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                  activeSessionIsToday
+                    ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                    : 'bg-[#111317] dark:bg-zinc-100 hover:bg-[#1B1F26] dark:hover:bg-white text-white dark:text-[#111317]'
+                }`}
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                {activeSessionIsToday ? 'Retomar treino' : 'Abrir pausado'}
+              </button>
+              <button
+                type="button"
+                aria-label="Descartar treino pausado"
+                title="Descartar pausa"
+                onClick={() => onDiscardActiveSession()}
+                className="min-w-[42px] min-h-[42px] rounded-xl bg-white/80 dark:bg-zinc-800 hover:bg-white dark:hover:bg-zinc-700 border border-zinc-200/80 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Responsive KPI Strip: 2x2 on mobile, 4 columns on desktop */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
@@ -175,13 +285,19 @@ export function WorkoutsTab({
             </p>
           </div>
 
-          {/* Sequência */}
+          {/* Foguinho / Sequência */}
           <div className="bg-white dark:bg-[#14171E] rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-3.5 lg:p-4">
             <div className="flex items-center justify-between">
               <p className="text-[11px] lg:text-xs text-zinc-500 dark:text-zinc-400">
-                Sequência ativa
+                Foguinho ativo
               </p>
-              <Flame className="w-4 h-4 text-[#D94618]" />
+              <Flame
+                className={`w-4 h-4 ${
+                  stats.currentStreakDays > 0
+                    ? 'text-[#D94618] fill-[#F59E0B]'
+                    : 'text-zinc-400 dark:text-zinc-500'
+                }`}
+              />
             </div>
             <p className="font-display text-xl lg:text-2xl font-bold text-[#111317] dark:text-zinc-100 tabular-nums mt-0.5">
               {stats.currentStreakDays}
@@ -189,7 +305,21 @@ export function WorkoutsTab({
                 {stats.currentStreakDays === 1 ? 'dia' : 'dias'}
               </span>
             </p>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">consecutivos</p>
+            <p
+              className={`text-[11px] mt-0.5 truncate ${
+                stats.foguinhoResetByInactivity
+                  ? 'text-red-600 dark:text-red-400 font-medium'
+                  : stats.daysSinceLastWorkout === 3
+                    ? 'text-amber-600 dark:text-amber-400 font-medium'
+                    : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              {stats.foguinhoResetByInactivity
+                ? 'Zerado (>3 dias sem fechar)'
+                : stats.daysSinceLastWorkout === 3
+                  ? 'Último dia p/ manter'
+                  : 'feche no mesmo dia p/ pontuar'}
+            </p>
           </div>
 
           {/* Volume Total */}
@@ -293,14 +423,32 @@ export function WorkoutsTab({
             </div>
           </div>
 
-          {/* Weekly Progress Bar */}
-          <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+          {/* Weekly Progress Bar & Optional Daily Workout Reminder */}
+          <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800 space-y-2.5">
             <div className="h-1.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
               <div
                 className="h-full rounded-full bg-[#0D9488] transition-all duration-300"
                 style={{ width: `${stats.weeklyCompletionPct}%` }}
               />
             </div>
+
+            {profile.workoutReminderEnabled !== false && !trainedToday && suggestedWorkout && (
+              <div className="flex items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-300 pt-0.5">
+                <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                  <Bell className="w-3.5 h-3.5 text-[#D94618] shrink-0" />
+                  <span className="truncate">
+                    Lembrete de hoje · Treino {suggestedWorkout.code} aguardando você
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onSelectWorkout(suggestedWorkout)}
+                  className="text-xs font-medium text-[#D94618] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Iniciar
+                </button>
+              </div>
+            )}
           </div>
         </section>
 
@@ -439,15 +587,22 @@ export function WorkoutsTab({
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-5">
             {orderedWorkouts.map((workout, index) => {
               const isTodaySuggestion = index === 0;
+              const isActivePaused = Boolean(
+                activeSession && activeSession.workoutId === workout.id,
+              );
+              const isActivePausedToday = isActivePaused && activeSessionIsToday;
+
               return (
                 <button
                   key={workout.id}
                   type="button"
                   onClick={() => onSelectWorkout(workout)}
-                  className={`group w-full text-left bg-white dark:bg-[#14171E] rounded-3xl border overflow-hidden active:scale-[0.99] transition-all flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94618] ${
-                    isTodaySuggestion
-                      ? 'border-[#D94618]/50 ring-1 ring-[#D94618]/20'
-                      : 'border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+                  className={`group w-full text-left bg-white dark:bg-[#14171E] rounded-3xl border overflow-hidden transition-all active:scale-[0.99] cursor-pointer flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94618] ${
+                    isActivePausedToday
+                      ? 'border-amber-500/80 ring-2 ring-amber-500/20'
+                      : isTodaySuggestion
+                        ? 'border-[#D94618]/50 ring-1 ring-[#D94618]/20'
+                        : 'border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
                   }`}
                 >
                   <div className="relative h-40 w-full overflow-hidden bg-[#111317]">
@@ -455,16 +610,39 @@ export function WorkoutsTab({
                       src={getCoverImage(workout.coverKey)}
                       alt={`Foto de capa do Treino ${workout.code} - ${workout.title}`}
                       fallbackTitle={`Treino ${workout.code}`}
-                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                    {isActivePaused && (
+                      <div
+                        className={`absolute top-3 right-3 px-2.5 py-1 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 shadow-sm ${
+                          isActivePausedToday
+                            ? 'bg-amber-500 text-white'
+                            : 'bg-zinc-900/85 border border-white/15 text-zinc-200'
+                        }`}
+                      >
+                        {isActivePausedToday ? (
+                          <>
+                            <Pause className="w-3 h-3" />
+                            Pausado hoje
+                          </>
+                        ) : (
+                          <>
+                            <Clock className="w-3 h-3 text-amber-400" />
+                            Aberto ({activeSessionStartedLabel})
+                          </>
+                        )}
+                      </div>
+                    )}
                     <div className="absolute bottom-3 left-4 right-4 text-white">
                       <p className="text-[11px] font-mono text-zinc-200 tracking-wide">
-                        {isTodaySuggestion
-                          ? trainedToday
-                            ? `Próximo do rodízio · Treino ${workout.code}`
-                            : `Sugestão de hoje · Treino ${workout.code}`
-                          : `Treino ${workout.code} · ${workout.daySchedule}`}
+                        {isActivePausedToday
+                          ? `Em andamento hoje · Treino ${workout.code}`
+                          : isTodaySuggestion
+                            ? trainedToday
+                              ? `Próximo do rodízio · Treino ${workout.code}`
+                              : `Sugestão de hoje · Treino ${workout.code}`
+                            : `Treino ${workout.code} · ${workout.daySchedule}`}
                       </p>
                       <h3 className="font-display text-lg font-semibold leading-snug text-white mt-0.5">
                         {workout.title}
@@ -488,21 +666,33 @@ export function WorkoutsTab({
                       )}
                     </div>
 
-                    <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs">
-                      <span className="font-medium text-zinc-700 dark:text-zinc-300 tabular-nums">
+                    <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-zinc-700 dark:text-zinc-300 tabular-nums shrink-0">
                         {workout.exerciseCount}{' '}
                         {workout.exerciseCount === 1 ? 'exercício' : 'exercícios'}
                       </span>
-                      <span
-                        className={`font-medium inline-flex items-center gap-1 ${
-                          isTodaySuggestion
-                            ? 'text-[#D94618]'
-                            : 'text-[#111317] dark:text-zinc-100'
-                        }`}
-                      >
-                        {isTodaySuggestion ? 'Iniciar sugerido' : 'Abrir ficha'}
-                        <ChevronRight className="w-4 h-4" />
-                      </span>
+                      {isActivePausedToday ? (
+                        <span className="font-semibold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
+                          Retomar treino
+                          <ChevronRight className="w-4 h-4" />
+                        </span>
+                      ) : isActivePaused ? (
+                        <span className="font-medium text-zinc-600 dark:text-zinc-300 inline-flex items-center gap-1">
+                          Abrir pausado
+                          <ChevronRight className="w-4 h-4" />
+                        </span>
+                      ) : (
+                        <span
+                          className={`font-medium inline-flex items-center gap-1 ${
+                            isTodaySuggestion
+                              ? 'text-[#D94618]'
+                              : 'text-[#111317] dark:text-zinc-100'
+                          }`}
+                        >
+                          {isTodaySuggestion ? 'Iniciar sugerido' : 'Abrir ficha'}
+                          <ChevronRight className="w-4 h-4" />
+                        </span>
+                      )}
                     </div>
                   </div>
                 </button>
@@ -510,39 +700,6 @@ export function WorkoutsTab({
             })}
           </div>
         )}
-      </section>
-
-      {/* Animation Preview Controls */}
-      <section
-        aria-label="Visualizar animações de conquista"
-        className="bg-white dark:bg-[#14171E] rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 lg:p-5"
-      >
-        <div className="mb-3">
-          <h2 className="font-display text-sm font-semibold text-[#111317] dark:text-zinc-100">
-            Prévia das animações de conquista
-          </h2>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-            Teste os parabéns de treino concluído ou clique no 2º botão para alternar entre todos os 8 níveis com meta de 10 batida.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={onPreviewWorkoutAnimation}
-            className="min-h-[46px] px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-[#1B1F29] hover:bg-zinc-200 dark:hover:bg-zinc-800 active:scale-[0.99] text-[#111317] dark:text-zinc-100 text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
-          >
-            <Flame className="w-4 h-4 text-[#D94618]" />
-            <span>1. Treino concluído</span>
-          </button>
-          <button
-            type="button"
-            onClick={onPreviewCycleAnimation}
-            className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#111317] dark:bg-zinc-100 hover:bg-[#1B1F26] dark:hover:bg-white active:scale-[0.99] text-white dark:text-[#111317] text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
-          >
-            <Trophy className="w-4 h-4 text-[#F59E0B]" />
-            <span>2. Todas as fichas (Nível {nextPreviewLevel}/8)</span>
-          </button>
-        </div>
       </section>
     </div>
   );

@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { sendPasswordResetEmail, signOut, type User } from 'firebase/auth';
+import React, { useMemo, useRef, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   Award,
   CalendarCheck2,
@@ -11,30 +11,20 @@ import {
   Crown,
   Dumbbell,
   Flame,
-  KeyRound,
   Lock,
-  LogOut,
   Medal,
-  Monitor,
-  Moon,
-  Save,
+  Pencil,
   Shield,
-  SlidersHorizontal,
-  Sun,
   Target,
   Trash2,
   Trophy,
   Zap,
 } from 'lucide-react';
-import { auth } from '../lib/firebase';
 import type { ThemePreference } from '../lib/theme';
 import {
-  GOAL_LABELS,
   type AthleteProfile,
   type BodyMetric,
   type Friendship,
-  type GoalType,
-  type ReassessmentMonths,
   type SeasonLeaderboardEntry,
   type SeasonProgressInfo,
   type UserProfile,
@@ -46,11 +36,11 @@ import {
   getTodayDateKey,
   removeUserAvatar,
   saveUserAvatar,
-  updateUserProfile,
   type MedalIconKey,
   type TrainingStats,
 } from '../lib/gymService';
 import { FriendsSection } from './FriendsSection';
+import { EditProfileModal } from './EditProfileModal';
 
 interface ProfileTabProps {
   user: User;
@@ -189,22 +179,10 @@ export function ProfileTab({
   onGoToRodizio,
 }: ProfileTabProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [displayName, setDisplayName] = useState(profile.displayName);
-  const [goal, setGoal] = useState<GoalType>(profile.goal);
-  const [weeklyGoalDays, setWeeklyGoalDays] = useState(profile.weeklyGoalDays);
-  const [heightCm, setHeightCm] = useState(profile.heightCm);
-  const [age, setAge] = useState(profile.age);
-  const [reassessmentMonths, setReassessmentMonths] = useState<ReassessmentMonths>(
-    profile.reassessmentMonths === 1 || profile.reassessmentMonths === 6
-      ? profile.reassessmentMonths
-      : 3,
-  );
-
-  const [saving, setSaving] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [resetMessage, setResetMessage] = useState<string | null>(null);
 
   // Calendar month navigation state
   const now = new Date();
@@ -214,19 +192,6 @@ export function ProfileTab({
 
   // Medal filter state
   const [medalFilter, setMedalFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
-
-  useEffect(() => {
-    setDisplayName(profile.displayName);
-    setGoal(profile.goal);
-    setWeeklyGoalDays(profile.weeklyGoalDays);
-    setHeightCm(profile.heightCm);
-    setAge(profile.age);
-    setReassessmentMonths(
-      profile.reassessmentMonths === 1 || profile.reassessmentMonths === 6
-        ? profile.reassessmentMonths
-        : 3,
-    );
-  }, [profile]);
 
   const achievements = useMemo(
     () => computeAthleteAchievements(stats, seasonProgress, myRankPosition),
@@ -328,11 +293,13 @@ export function ProfileTab({
     .join('');
 
   const bmi =
-    latestMetric && heightCm >= 100
-      ? Number((latestMetric.weightKg / ((heightCm / 100) * (heightCm / 100))).toFixed(1))
+    latestMetric && profile.heightCm >= 100
+      ? Number(
+          (latestMetric.weightKg / ((profile.heightCm / 100) * (profile.heightCm / 100))).toFixed(
+            1,
+          ),
+        )
       : null;
-
-  const isPasswordProvider = user.providerData.some((p) => p.providerId === 'password');
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -370,46 +337,10 @@ export function ProfileTab({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setSavedNotice(false);
-    try {
-      await updateUserProfile(user.uid, {
-        displayName,
-        goal,
-        weeklyGoalDays,
-        heightCm,
-        age,
-        reassessmentMonths,
-      });
-      setSavedNotice(true);
-      window.setTimeout(() => setSavedNotice(false), 3000);
-    } finally {
-      setSaving(false);
-    }
+  const handleProfileSaved = () => {
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 3200);
   };
-
-  const handlePasswordReset = async () => {
-    if (!user.email) return;
-    setResetMessage(null);
-    try {
-      await sendPasswordResetEmail(auth, user.email);
-      setResetMessage('Link de alteração de senha enviado para seu e-mail.');
-    } catch {
-      setResetMessage('Não foi possível enviar o link agora. Tente novamente.');
-    }
-  };
-
-  const themeOptions: {
-    id: ThemePreference;
-    label: string;
-    icon: typeof Sun;
-  }[] = [
-    { id: 'light', label: 'Claro', icon: Sun },
-    { id: 'dark', label: 'Escuro', icon: Moon },
-    { id: 'system', label: 'Automático', icon: Monitor },
-  ];
 
   return (
     <div className="max-w-5xl mx-auto space-y-5 lg:space-y-6">
@@ -475,18 +406,23 @@ export function ProfileTab({
               <h1 className="font-display text-xl sm:text-2xl font-bold text-white truncate mt-0.5">
                 {profile.displayName}
               </h1>
-              <p className="text-xs text-zinc-400 truncate mt-0.5">
-                {GOAL_LABELS[profile.goal]} · {profile.weeklyGoalDays}x/sem · {profile.email}
-              </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => setEditModalOpen(true)}
+              className="min-h-[44px] px-4 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              Editar perfil
+            </button>
+            <button
+              type="button"
               disabled={uploadingPhoto}
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-[42px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              className="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
             >
               <Camera className="w-4 h-4" />
               {uploadingPhoto ? 'Salvando foto...' : avatarUrl ? 'Trocar foto' : 'Adicionar foto'}
@@ -496,7 +432,7 @@ export function ProfileTab({
                 type="button"
                 disabled={uploadingPhoto}
                 onClick={handleRemovePhoto}
-                className="min-h-[42px] px-3.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-200 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                className="min-h-[44px] px-3.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-200 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Remover
@@ -504,6 +440,13 @@ export function ProfileTab({
             )}
           </div>
         </div>
+
+        {savedNotice && (
+          <p className="relative mt-4 text-xs text-teal-200 bg-teal-500/15 border border-teal-400/30 rounded-xl px-4 py-2.5 inline-flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            Perfil atualizado com sucesso.
+          </p>
+        )}
 
         {photoError && (
           <p className="relative mt-4 text-xs text-red-200 bg-red-500/15 border border-red-400/30 rounded-xl px-4 py-2.5">
@@ -899,250 +842,17 @@ export function ProfileTab({
         </section>
       </div>
 
-      {/* Editable Profile Form + App Settings (Dark Mode) & Account */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <form
-          onSubmit={handleSubmit}
-          className="lg:col-span-7 bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 space-y-4"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-base sm:text-lg font-semibold text-[#111317] dark:text-zinc-100">
-                Dados do usuário e metas
-              </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                Usados para calibrar sua meta semanal, IMC e treinos do Personal IA.
-              </p>
-            </div>
-            {savedNotice && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#0D9488]">
-                <CheckCircle2 className="w-4 h-4" />
-                Salvo
-              </span>
-            )}
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="prof-name"
-                className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
-              >
-                Nome completo
-              </label>
-              <input
-                id="prof-name"
-                type="text"
-                required
-                maxLength={80}
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full min-h-[46px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label
-                  htmlFor="prof-goal"
-                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
-                >
-                  Objetivo principal
-                </label>
-                <select
-                  id="prof-goal"
-                  value={goal}
-                  onChange={(e) => setGoal(e.target.value as GoalType)}
-                  className="w-full min-h-[46px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 text-sm bg-white dark:bg-[#0B0D11] text-[#111317] dark:text-zinc-100"
-                >
-                  {(Object.keys(GOAL_LABELS) as GoalType[]).map((key) => (
-                    <option key={key} value={key}>
-                      {GOAL_LABELS[key]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="prof-weekly"
-                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
-                >
-                  Meta semanal (dias/sem)
-                </label>
-                <input
-                  id="prof-weekly"
-                  type="number"
-                  required
-                  min={1}
-                  max={7}
-                  value={weeklyGoalDays}
-                  onChange={(e) => setWeeklyGoalDays(Number(e.target.value) || 4)}
-                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 font-mono tabular-nums"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3.5">
-              <div>
-                <label
-                  htmlFor="prof-height"
-                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
-                >
-                  Altura (cm)
-                </label>
-                <input
-                  id="prof-height"
-                  type="number"
-                  required
-                  min={100}
-                  max={250}
-                  value={heightCm}
-                  onChange={(e) => setHeightCm(Number(e.target.value) || 175)}
-                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 font-mono tabular-nums"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="prof-age"
-                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
-                >
-                  Idade
-                </label>
-                <input
-                  id="prof-age"
-                  type="number"
-                  required
-                  min={12}
-                  max={100}
-                  value={age}
-                  onChange={(e) => setAge(Number(e.target.value) || 26)}
-                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 font-mono tabular-nums"
-                />
-              </div>
-            </div>
-
-            <div>
-              <p className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
-                Aviso de reavaliação antropométrica
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {([1, 3, 6] as ReassessmentMonths[]).map((months) => (
-                  <button
-                    key={months}
-                    type="button"
-                    onClick={() => setReassessmentMonths(months)}
-                    className={`min-h-[44px] rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
-                      reassessmentMonths === months
-                        ? 'bg-[#111317] dark:bg-zinc-100 text-white dark:text-[#111317] border-[#111317] dark:border-zinc-100'
-                        : 'bg-zinc-50 dark:bg-[#1B1F29] text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    A cada {months} {months === 1 ? 'mês' : 'meses'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full min-h-[48px] px-6 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
-          >
-            <Save className="w-4 h-4" />
-            {saving ? 'Salvando...' : 'Salvar alterações'}
-          </button>
-        </form>
-
-        {/* App Settings (Theme / Dark Mode) + Account & Security */}
-        <div className="lg:col-span-5 space-y-5">
-          {/* App Settings Card */}
-          <section className="bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 space-y-4">
-            <div>
-              <h2 className="font-display text-base font-semibold text-[#111317] dark:text-zinc-100 flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-[#D94618]" />
-                <span>Configurações do aplicativo</span>
-              </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                Escolha o tema visual mais confortável para seus treinos.
-              </p>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between text-xs mb-2">
-                <span className="font-medium text-zinc-700 dark:text-zinc-300">Aparência</span>
-                <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {themePreference === 'system'
-                    ? `Automático (${isDark ? 'Escuro' : 'Claro'})`
-                    : themePreference === 'dark'
-                      ? 'Modo escuro ativo'
-                      : 'Modo claro ativo'}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5 p-1 bg-zinc-100 dark:bg-[#0B0D11] rounded-2xl">
-                {themeOptions.map((opt) => {
-                  const Icon = opt.icon;
-                  const active = themePreference === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => onChangeTheme(opt.id)}
-                      className={`min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                        active
-                          ? 'bg-white dark:bg-[#1B1F29] text-[#111317] dark:text-zinc-100 shadow-xs'
-                          : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-200'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          {/* Account & Security Card */}
-          <section className="bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 space-y-3.5">
-            <h2 className="font-display text-base font-semibold text-[#111317] dark:text-zinc-100">
-              Conta e acesso
-            </h2>
-            {resetMessage && (
-              <p className="text-xs text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800/70 rounded-xl px-4 py-3">
-                {resetMessage}
-              </p>
-            )}
-            <div className="space-y-2.5">
-              {isPasswordProvider ? (
-                <button
-                  type="button"
-                  onClick={handlePasswordReset}
-                  className="w-full min-h-[46px] px-4 rounded-xl bg-zinc-100 dark:bg-[#1B1F29] hover:bg-zinc-200 dark:hover:bg-zinc-800 text-[#111317] dark:text-zinc-100 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <KeyRound className="w-4 h-4" />
-                  Redefinir senha por e-mail
-                </button>
-              ) : (
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
-                  Conectado com segurança via Google ({profile.email}).
-                </p>
-              )}
-
-              <button
-                type="button"
-                onClick={() => signOut(auth)}
-                className="w-full min-h-[46px] px-5 rounded-xl bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 text-red-700 dark:text-red-300 text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-                Sair da conta
-              </button>
-            </div>
-          </section>
-        </div>
-      </div>
+      {/* Edit Profile Modal (Dados cadastrais · Avisos · Aparência · Conta e acesso) */}
+      <EditProfileModal
+        open={editModalOpen}
+        user={user}
+        profile={profile}
+        themePreference={themePreference}
+        isDark={isDark}
+        onChangeTheme={onChangeTheme}
+        onClose={() => setEditModalOpen(false)}
+        onSaved={handleProfileSaved}
+      />
     </div>
   );
 }

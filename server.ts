@@ -3,6 +3,7 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { handleGenerateWorkoutRequest } from './server/workoutGenerator.ts';
+import { handleGenerateNutritionRequest } from './server/nutritionGenerator.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,6 +18,11 @@ async function startServer() {
 
   app.post('/api/ai/generate-workout', async (req, res) => {
     const result = await handleGenerateWorkoutRequest(req.headers.authorization, req.body);
+    return res.status(result.status).json(result.body);
+  });
+
+  app.post('/api/ai/generate-nutrition', async (req, res) => {
+    const result = await handleGenerateNutritionRequest(req.headers.authorization, req.body);
     return res.status(result.status).json(result.body);
   });
 

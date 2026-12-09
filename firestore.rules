@@ -73,8 +73,10 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'uid', 'displayName', 'email', 'goal', 'weeklyGoalDays',
-          'heightCm', 'age', 'trainerName', 'trainerCref',
-          'reassessmentMonths', 'starterSeeded', 'createdAt', 'updatedAt'
+          'heightCm', 'age', 'birthDate', 'trainerName', 'trainerCref',
+          'reassessmentMonths', 'workoutReminderEnabled',
+          'friendRequestAlertsEnabled', 'reassessmentAlertsEnabled',
+          'starterSeeded', 'createdAt', 'updatedAt'
         ]) &&
         data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
@@ -83,9 +85,13 @@ service cloud.firestore {
         data.weeklyGoalDays is int && data.weeklyGoalDays >= 1 && data.weeklyGoalDays <= 7 &&
         data.heightCm is number && data.heightCm >= 100 && data.heightCm <= 250 &&
         data.age is int && data.age >= 12 && data.age <= 100 &&
+        (!('birthDate' in data) || (data.birthDate is string && (data.birthDate == '' || isValidDateKey(data.birthDate)))) &&
         data.trainerName is string && data.trainerName.size() <= 80 &&
         data.trainerCref is string && data.trainerCref.size() <= 40 &&
         (!('reassessmentMonths' in data) || (data.reassessmentMonths is int && data.reassessmentMonths in [1, 3, 6])) &&
+        (!('workoutReminderEnabled' in data) || data.workoutReminderEnabled is bool) &&
+        (!('friendRequestAlertsEnabled' in data) || data.friendRequestAlertsEnabled is bool) &&
+        (!('reassessmentAlertsEnabled' in data) || data.reassessmentAlertsEnabled is bool) &&
         data.starterSeeded is bool &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
@@ -98,6 +104,76 @@ service cloud.firestore {
         data.photoDataUrl is string &&
         data.photoDataUrl.size() <= 45000 &&
         (data.photoDataUrl == '' || data.photoDataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidActiveWorkoutSession(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'workoutId', 'workoutCode', 'workoutTitle',
+          'status', 'startedAtMs', 'elapsedSeconds', 'exercisesJson', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workoutId', 'workoutCode', 'workoutTitle',
+          'status', 'startedAtMs', 'startedDateKey', 'elapsedSeconds', 'exercisesJson', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        isValidId(data.workoutId) &&
+        data.workoutCode is string && data.workoutCode.size() >= 1 && data.workoutCode.size() <= 10 &&
+        data.workoutTitle is string && data.workoutTitle.size() >= 1 && data.workoutTitle.size() <= 80 &&
+        data.status in ['active', 'paused'] &&
+        data.startedAtMs is number && data.startedAtMs >= 0 &&
+        (!('startedDateKey' in data) || isValidDateKey(data.startedDateKey)) &&
+        data.elapsedSeconds is int && data.elapsedSeconds >= 0 && data.elapsedSeconds <= 86400 &&
+        data.exercisesJson is string && data.exercisesJson.size() >= 2 && data.exercisesJson.size() <= 12000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNutritionPlan(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'goal', 'mealsPerDay', 'budgetTier', 'monthlyBudgetBrl',
+          'dietaryStyle', 'allergies', 'allergyNotes', 'supplementPreference',
+          'trainingTime', 'summary', 'dailyTargets', 'meals', 'supplements',
+          'healthGuidelines', 'shoppingList', 'disclaimer', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'goal', 'mealsPerDay', 'budgetTier', 'monthlyBudgetBrl',
+          'dietaryStyle', 'allergies', 'allergyNotes', 'comorbidities',
+          'comorbidityNotes', 'supplementPreference', 'trainingTime',
+          'summary', 'dailyTargets', 'meals', 'supplements',
+          'healthGuidelines', 'shoppingList', 'disclaimer', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.goal in ['hipertrofia', 'emagrecimento', 'definicao', 'forca', 'resistencia', 'saude'] &&
+        data.mealsPerDay is int && data.mealsPerDay >= 3 && data.mealsPerDay <= 6 &&
+        data.budgetTier in ['economico', 'moderado', 'flexivel'] &&
+        data.monthlyBudgetBrl is int && data.monthlyBudgetBrl >= 0 && data.monthlyBudgetBrl <= 20000 &&
+        data.dietaryStyle in ['onivoro', 'sem_carne_vermelha', 'vegetariano', 'vegano', 'low_carb'] &&
+        data.allergies is list && data.allergies.size() <= 8 &&
+        (data.allergies.size() == 0 || (data.allergies[0] is string && data.allergies[0].size() >= 1 && data.allergies[0].size() <= 40)) &&
+        data.allergyNotes is string && data.allergyNotes.size() <= 240 &&
+        (!('comorbidities' in data) || (data.comorbidities is list && data.comorbidities.size() <= 8 && (data.comorbidities.size() == 0 || (data.comorbidities[0] is string && data.comorbidities[0].size() >= 1 && data.comorbidities[0].size() <= 40)))) &&
+        (!('comorbidityNotes' in data) || (data.comorbidityNotes is string && data.comorbidityNotes.size() <= 240)) &&
+        data.supplementPreference in ['nenhum', 'basico', 'completo'] &&
+        data.trainingTime in ['manha', 'tarde', 'noite', 'variavel'] &&
+        data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 600 &&
+        data.dailyTargets is map &&
+        data.dailyTargets.keys().hasAll(['caloriesKcal', 'proteinG', 'carbsG', 'fatG', 'waterLiters', 'estimatedMonthlyCostLabel']) &&
+        data.dailyTargets.keys().hasOnly(['caloriesKcal', 'proteinG', 'carbsG', 'fatG', 'waterLiters', 'estimatedMonthlyCostLabel']) &&
+        data.dailyTargets.caloriesKcal is int && data.dailyTargets.caloriesKcal >= 900 && data.dailyTargets.caloriesKcal <= 6000 &&
+        data.dailyTargets.proteinG is int && data.dailyTargets.proteinG >= 30 && data.dailyTargets.proteinG <= 400 &&
+        data.dailyTargets.carbsG is int && data.dailyTargets.carbsG >= 20 && data.dailyTargets.carbsG <= 800 &&
+        data.dailyTargets.fatG is int && data.dailyTargets.fatG >= 15 && data.dailyTargets.fatG <= 250 &&
+        data.dailyTargets.waterLiters is number && data.dailyTargets.waterLiters >= 1 && data.dailyTargets.waterLiters <= 8 &&
+        data.dailyTargets.estimatedMonthlyCostLabel is string && data.dailyTargets.estimatedMonthlyCostLabel.size() >= 2 && data.dailyTargets.estimatedMonthlyCostLabel.size() <= 80 &&
+        data.meals is list && data.meals.size() >= 1 && data.meals.size() <= 6 &&
+        data.meals[0] is map &&
+        data.supplements is list && data.supplements.size() <= 8 &&
+        (data.supplements.size() == 0 || data.supplements[0] is map) &&
+        data.healthGuidelines is list && data.healthGuidelines.size() >= 1 && data.healthGuidelines.size() <= 8 &&
+        data.healthGuidelines[0] is map &&
+        data.shoppingList is list && data.shoppingList.size() <= 35 &&
+        (data.shoppingList.size() == 0 || (data.shoppingList[0] is string && data.shoppingList[0].size() >= 1 && data.shoppingList[0].size() <= 100)) &&
+        data.disclaimer is string && data.disclaimer.size() >= 10 && data.disclaimer.size() <= 450 &&
         data.updatedAt is timestamp;
     }
 
@@ -163,7 +239,8 @@ service cloud.firestore {
         data.keys().hasOnly([
           'ownerId', 'workoutId', 'workoutTitle', 'workoutCode', 'dateKey',
           'durationMinutes', 'totalVolumeKg', 'completedExercises', 'totalSets',
-          'exerciseSummary', 'feeling', 'status', 'createdAt'
+          'exerciseSummary', 'feeling', 'status', 'startedDateKey',
+          'countsForFoguinho', 'createdAt'
         ]) &&
         data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
         data.workoutId is string && isValidId(data.workoutId) &&
@@ -177,6 +254,8 @@ service cloud.firestore {
         data.exerciseSummary is string && data.exerciseSummary.size() <= 1000 &&
         data.feeling in ['otimo', 'bom', 'intenso', 'cansado'] &&
         data.status == 'completed' &&
+        (!('startedDateKey' in data) || isValidDateKey(data.startedDateKey)) &&
+        (!('countsForFoguinho' in data) || data.countsForFoguinho is bool) &&
         data.createdAt is timestamp;
     }
 
@@ -423,10 +502,12 @@ service cloud.firestore {
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
-          // Action: Update Profile Info & Goals
+          // Action: Update Profile Info, Registration & Alert Preferences
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'displayName', 'goal', 'weeklyGoalDays', 'heightCm', 'age',
-            'trainerName', 'trainerCref', 'reassessmentMonths', 'updatedAt'
+            'displayName', 'goal', 'weeklyGoalDays', 'heightCm', 'age', 'birthDate',
+            'trainerName', 'trainerCref', 'reassessmentMonths',
+            'workoutReminderEnabled', 'friendRequestAlertsEnabled',
+            'reassessmentAlertsEnabled', 'updatedAt'
           ]) ||
           // Action: Update Reassessment Reminder Interval
           incoming().diff(existing()).affectedKeys().hasOnly(['reassessmentMonths', 'updatedAt']) ||
@@ -470,6 +551,85 @@ service cloud.firestore {
           isValidId(userId) &&
           isValidId(avatarId) &&
           avatarId == 'profile' &&
+          isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid &&
+          hasParentUser(userId);
+      }
+
+      // --- Subcollection: /users/{userId}/activeSession/{sessionId} ---
+      match /activeSession/{sessionId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(sessionId) && isOwner(userId) &&
+          sessionId == 'current';
+        allow list: if false;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(sessionId) &&
+          sessionId == 'current' &&
+          isOwner(userId) &&
+          isValidActiveWorkoutSession(incoming(), userId) &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId);
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(sessionId) &&
+          sessionId == 'current' &&
+          isOwner(userId) &&
+          isValidActiveWorkoutSession(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'workoutId', 'workoutCode', 'workoutTitle',
+            'status', 'startedAtMs', 'startedDateKey', 'elapsedSeconds', 'exercisesJson', 'updatedAt'
+          ]) &&
+          hasParentUser(userId);
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(sessionId) &&
+          sessionId == 'current' &&
+          isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid &&
+          hasParentUser(userId);
+      }
+
+      // --- Subcollection: /users/{userId}/nutritionPlans/{planId} ---
+      match /nutritionPlans/{planId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(planId) && isOwner(userId) &&
+          planId == 'current';
+        allow list: if false;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(planId) &&
+          planId == 'current' &&
+          isOwner(userId) &&
+          isValidNutritionPlan(incoming(), userId) &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId);
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(planId) &&
+          planId == 'current' &&
+          isOwner(userId) &&
+          isValidNutritionPlan(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'goal', 'mealsPerDay', 'budgetTier', 'monthlyBudgetBrl',
+            'dietaryStyle', 'allergies', 'allergyNotes', 'comorbidities',
+            'comorbidityNotes', 'supplementPreference', 'trainingTime',
+            'summary', 'dailyTargets', 'meals', 'supplements',
+            'healthGuidelines', 'shoppingList', 'disclaimer', 'updatedAt'
+          ]) &&
+          hasParentUser(userId);
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(planId) &&
+          planId == 'current' &&
           isOwner(userId) &&
           resource.data.ownerId == request.auth.uid &&
           hasParentUser(userId);

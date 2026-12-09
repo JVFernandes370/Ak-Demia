@@ -278,80 +278,82 @@ export function ProgressTab({ uid, profile, logs, metrics, stats, isDark = false
       </div>
 
       {/* Periodic Reassessment Reminder & 1 / 3 / 6 Months Selector */}
-      <section
-        className={`rounded-3xl border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
-          reassessment.status === 'overdue'
-            ? 'bg-orange-50/80 dark:bg-orange-950/30 border-[#D94618]/40'
-            : reassessment.status === 'due_soon'
-              ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60'
-              : 'bg-white dark:bg-[#14171E] border-zinc-200/90 dark:border-zinc-800'
-        }`}
-      >
-        <div className="flex items-start gap-3.5">
-          <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-              reassessment.status === 'overdue' || reassessment.status === 'due_soon'
-                ? 'bg-[#D94618] text-white'
-                : 'bg-[#111317] dark:bg-zinc-800 text-white'
-            }`}
-          >
-            <BellRing className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="font-display text-base font-semibold text-[#111317] dark:text-zinc-100">
-              {reassessment.status === 'no_data'
-                ? `Avaliação periódica (${intervalMonths} ${intervalMonths === 1 ? 'mês' : 'meses'})`
-                : reassessment.status === 'overdue'
-                  ? `Hora da sua reavaliação de ${intervalMonths} ${intervalMonths === 1 ? 'mês' : 'meses'}!`
-                  : reassessment.status === 'due_soon'
-                    ? `Sua reavaliação vence em ${reassessment.daysUntilNext} ${reassessment.daysUntilNext === 1 ? 'dia' : 'dias'}`
-                    : `Próxima avaliação física em ${formatDateKeyBr(reassessment.nextDateKey || '')}`}
-            </h2>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5 leading-relaxed">
-              {reassessment.status === 'no_data'
-                ? 'Registre sua primeira medição antropométrica para ativar o lembrete automático de evolução.'
-                : reassessment.status === 'overdue'
-                  ? `Última medição em ${formatDateKeyBr(reassessment.lastDateKey || '')}. Atualize suas medidas para comparar a evolução.`
-                  : `Última avaliação em ${formatDateKeyBr(reassessment.lastDateKey || '')} · Faltam ${reassessment.daysUntilNext} dias para o próximo ciclo.`}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div
-            className="flex items-center gap-1 p-1 bg-zinc-100 dark:bg-[#0B0D11] rounded-xl"
-            role="group"
-            aria-label="Intervalo de aviso de avaliação"
-          >
-            {([1, 3, 6] as ReassessmentMonths[]).map((months) => (
-              <button
-                key={months}
-                type="button"
-                disabled={updatingInterval}
-                onClick={() => handleSelectInterval(months)}
-                className={`min-h-[38px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  intervalMonths === months
-                    ? 'bg-[#111317] dark:bg-zinc-100 text-white dark:text-[#111317] shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-100'
-                }`}
-              >
-                {months} {months === 1 ? 'mês' : 'meses'}
-              </button>
-            ))}
-          </div>
-          {(reassessment.status === 'overdue' ||
-            reassessment.status === 'due_soon' ||
-            reassessment.status === 'no_data') && (
-            <button
-              type="button"
-              onClick={openNewMetric}
-              className="min-h-[40px] px-3.5 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-xs font-medium cursor-pointer whitespace-nowrap"
+      {profile.reassessmentAlertsEnabled !== false && (
+        <section
+          className={`rounded-3xl border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+            reassessment.status === 'overdue'
+              ? 'bg-orange-50/80 dark:bg-orange-950/30 border-[#D94618]/40'
+              : reassessment.status === 'due_soon'
+                ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60'
+                : 'bg-white dark:bg-[#14171E] border-zinc-200/90 dark:border-zinc-800'
+          }`}
+        >
+          <div className="flex items-start gap-3.5">
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                reassessment.status === 'overdue' || reassessment.status === 'due_soon'
+                  ? 'bg-[#D94618] text-white'
+                  : 'bg-[#111317] dark:bg-zinc-800 text-white'
+              }`}
             >
-              Medir agora
-            </button>
-          )}
-        </div>
-      </section>
+              <BellRing className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#111317] dark:text-zinc-100">
+                {reassessment.status === 'no_data'
+                  ? `Avaliação periódica (${intervalMonths} ${intervalMonths === 1 ? 'mês' : 'meses'})`
+                  : reassessment.status === 'overdue'
+                    ? `Hora da sua reavaliação de ${intervalMonths} ${intervalMonths === 1 ? 'mês' : 'meses'}!`
+                    : reassessment.status === 'due_soon'
+                      ? `Sua reavaliação vence em ${reassessment.daysUntilNext} ${reassessment.daysUntilNext === 1 ? 'dia' : 'dias'}`
+                      : `Próxima avaliação física em ${formatDateKeyBr(reassessment.nextDateKey || '')}`}
+              </h2>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5 leading-relaxed">
+                {reassessment.status === 'no_data'
+                  ? 'Registre sua primeira medição antropométrica para ativar o lembrete automático de evolução.'
+                  : reassessment.status === 'overdue'
+                    ? `Última medição em ${formatDateKeyBr(reassessment.lastDateKey || '')}. Atualize suas medidas para comparar a evolução.`
+                    : `Última avaliação em ${formatDateKeyBr(reassessment.lastDateKey || '')} · Faltam ${reassessment.daysUntilNext} dias para o próximo ciclo.`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div
+              className="flex items-center gap-1 p-1 bg-zinc-100 dark:bg-[#0B0D11] rounded-xl"
+              role="group"
+              aria-label="Intervalo de aviso de avaliação"
+            >
+              {([1, 3, 6] as ReassessmentMonths[]).map((months) => (
+                <button
+                  key={months}
+                  type="button"
+                  disabled={updatingInterval}
+                  onClick={() => handleSelectInterval(months)}
+                  className={`min-h-[38px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    intervalMonths === months
+                      ? 'bg-[#111317] dark:bg-zinc-100 text-white dark:text-[#111317] shadow-xs'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-100'
+                  }`}
+                >
+                  {months} {months === 1 ? 'mês' : 'meses'}
+                </button>
+              ))}
+            </div>
+            {(reassessment.status === 'overdue' ||
+              reassessment.status === 'due_soon' ||
+              reassessment.status === 'no_data') && (
+              <button
+                type="button"
+                onClick={openNewMetric}
+                className="min-h-[40px] px-3.5 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-xs font-medium cursor-pointer whitespace-nowrap"
+              >
+                Medir agora
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Physical Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">

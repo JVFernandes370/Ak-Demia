@@ -6,6 +6,7 @@ import { auth, db, handleFirestoreError, OperationType } from './lib/firebase';
 import { useTheme } from './lib/theme';
 import {
   acceptFriendRequest,
+  clearActiveWorkoutSession,
   computeAthleteAchievements,
   computeSeasonProgress,
   computeTrainingStats,
@@ -15,10 +16,8 @@ import {
   fetchAthleteProfilesByIds,
   getCurrentSeasonInfo,
   getFriendOtherUserId,
-  getSeasonLevelByNumber,
-  MILESTONE_STEP,
+  isSessionFromToday,
   removeFriendship,
-  SEASON_LEVELS,
   seedStarterProgram,
   sendFriendRequest,
   sortLeaderboardEntries,
@@ -26,11 +25,11 @@ import {
   syncSeasonLeaderboardEntry,
 } from './lib/gymService';
 import type {
+  ActiveWorkoutSession,
   AthleteProfile,
   BodyMetric,
   Friendship,
   SeasonLeaderboardEntry,
-  SeasonLevelNumber,
   UserAvatar,
   UserProfile,
   WorkoutLog,
@@ -38,6 +37,7 @@ import type {
 } from './types/gym';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthScreen } from './components/AuthScreen';
+import { BrandLogo } from './components/BrandLogo';
 import { WorkoutsTab } from './components/WorkoutsTab';
 import { RodizioTab } from './components/RodizioTab';
 import { WorkoutRunnerSheet } from './components/WorkoutRunnerSheet';
@@ -83,11 +83,11 @@ function GymAppShell() {
 
   const [activeTab, setActiveTab] = useState<AppTab>('treinos');
   const [selectedWorkout, setSelectedWorkout] = useState<WorkoutPlan | null>(null);
+  const [activeSession, setActiveSession] = useState<ActiveWorkoutSession | null>(null);
   const [personalJumpWorkoutId, setPersonalJumpWorkoutId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [quoteAccessKey, setQuoteAccessKey] = useState(0);
   const [celebrationData, setCelebrationData] = useState<CelebrationPayload | null>(null);
-  const [previewLevel, setPreviewLevel] = useState<SeasonLevelNumber>(1);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -126,6 +126,7 @@ function GymAppShell() {
         lastSyncedSignatureRef.current = null;
         lastSyncedAthleteSigRef.current = null;
         setSelectedWorkout(null);
+        setActiveSession(null);
       }
     });
     return unsubscribe;
@@ -173,6 +174,19 @@ function GymAppShell() {
         }
       },
       (err) => handleFirestoreError(err, OperationType.GET, avatarPath),
+    );
+
+    const activeSessionPath = `users/${uid}/activeSession/current`;
+    const unsubActiveSession = onSnapshot(
+      doc(db, 'users', uid, 'activeSession', 'current'),
+      (snap) => {
+        if (snap.exists()) {
+          setActiveSession(snap.data() as ActiveWorkoutSession);
+        } else {
+          setActiveSession(null);
+        }
+      },
+      (err) => handleFirestoreError(err, OperationType.GET, activeSessionPath),
     );
 
     const workoutsPath = `users/${uid}/workouts`;
@@ -304,6 +318,7 @@ function GymAppShell() {
       cancelled = true;
       unsubProfile();
       unsubAvatar();
+      unsubActiveSession();
       unsubWorkouts();
       unsubLogs();
       unsubMetrics();
@@ -593,6 +608,36 @@ function GymAppShell() {
     showToast(label);
   };
 
+  const activeSessionWorkout = useMemo(() => {
+    if (!activeSession) return null;
+    return workouts.find((w) => w.id === activeSession.workoutId) || null;
+  }, [activeSession, workouts]);
+
+  const effectiveActiveSession = activeSessionWorkout ? activeSession : null;
+  const activeSessionIsToday = Boolean(
+    effectiveActiveSession && isSessionFromToday(effectiveActiveSession),
+  );
+
+  // Clean up orphaned activeSession if the referenced workout was deleted in Personal IA
+  useEffect(() => {
+    if (!uid || loadingWorkouts || !activeSession) return;
+    const exists = workouts.some((w) => w.id === activeSession.workoutId);
+    if (!exists) {
+      clearActiveWorkoutSession(uid).catch((err) => console.error(err));
+    }
+  }, [uid, loadingWorkouts, activeSession, workouts]);
+
+  const handleRequestOpenWorkout = (workout: WorkoutPlan) => {
+    setActiveTab('treinos');
+    setSelectedWorkout(workout);
+  };
+
+  const handleDiscardActiveSession = async () => {
+    if (!uid) return;
+    await clearActiveWorkoutSession(uid);
+    showToast('Treino pausado descartado.');
+  };
+
   const handleGoToFriendsSection = () => {
     setSelectedWorkout(null);
     setActiveTab('perfil');
@@ -602,117 +647,6 @@ function GymAppShell() {
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     }, 120);
-  };
-
-  const handlePreviewWorkoutAnimation = () => {
-    const canonicalCodes =
-      workouts.length > 0
-        ? Array.from(
-            new Set(
-              [...workouts]
-                .sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0))
-                .map((w) => w.code.toUpperCase()),
-            ),
-          )
-        : ['A', 'B', 'C'];
-    const sampleWorkout = rotation.suggestedWorkout || workouts[0];
-    const firstCode = sampleWorkout?.code?.toUpperCase() || canonicalCodes[0] || 'A';
-    const nextSeasonCount = seasonProgress.seasonWorkouts + 1;
-    const nextMilestonesHit = Math.floor(nextSeasonCount / MILESTONE_STEP);
-    const hitMilestone = nextSeasonCount % MILESTONE_STEP === 0;
-
-    setCelebrationData({
-      workoutCode: firstCode,
-      workoutTitle: sampleWorkout?.title || `Treino ${firstCode}`,
-      durationMinutes: sampleWorkout?.estimatedMinutes || 50,
-      totalVolumeKg: 4820,
-      completedSets: 18,
-      completedExercises: sampleWorkout?.exerciseCount || 6,
-      isGrandCelebration: false,
-      seasonProgress: {
-        ...seasonProgress,
-        previousSeasonWorkouts: seasonProgress.seasonWorkouts,
-        seasonWorkouts: nextSeasonCount,
-        milestonesHit: nextMilestonesHit,
-        milestoneProgress: nextSeasonCount % MILESTONE_STEP,
-        currentMilestoneTarget: (nextMilestonesHit + 1) * MILESTONE_STEP,
-        workoutsToNextMilestone: MILESTONE_STEP - (nextSeasonCount % MILESTONE_STEP),
-        justHitMilestone: hitMilestone,
-        achievedMilestoneNumber: hitMilestone ? nextSeasonCount : null,
-        cycleCodes: canonicalCodes,
-        completedCodesInCycle: [firstCode],
-        justCompletedCycle: false,
-      },
-    });
-  };
-
-  const handlePreviewCycleAnimation = () => {
-    const canonicalCodes =
-      workouts.length > 0
-        ? Array.from(
-            new Set(
-              [...workouts]
-                .sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0))
-                .map((w) => w.code.toUpperCase()),
-            ),
-          )
-        : ['A', 'B', 'C', 'D', 'E'];
-    const lastCode = canonicalCodes[canonicalCodes.length - 1] || 'C';
-
-    const levelDef = getSeasonLevelByNumber(previewLevel);
-    const prevLevelDef =
-      previewLevel > 1
-        ? getSeasonLevelByNumber((previewLevel - 1) as SeasonLevelNumber)
-        : levelDef;
-    const nextLevelDef =
-      SEASON_LEVELS.find((l) => l.level === ((previewLevel + 1) as SeasonLevelNumber)) || null;
-
-    // Sample 10-workout milestone count inside each of the 8 levels (10, 20, 30, 50, 70, 90, 110, 130)
-    const sampleWorkoutsByLevel: Record<SeasonLevelNumber, number> = {
-      1: 10,
-      2: 20,
-      3: 30,
-      4: 50,
-      5: 70,
-      6: 90,
-      7: 110,
-      8: 130,
-    };
-    const simulatedWorkouts = sampleWorkoutsByLevel[previewLevel];
-    const simulatedMilestones = Math.floor(simulatedWorkouts / MILESTONE_STEP);
-
-    setCelebrationData({
-      workoutCode: lastCode,
-      workoutTitle: `Ficha ${canonicalCodes.join('')} completa`,
-      durationMinutes: 55,
-      totalVolumeKg: 6450,
-      completedSets: 20,
-      completedExercises: 6,
-      isGrandCelebration: true,
-      seasonProgress: {
-        ...seasonProgress,
-        previousSeasonWorkouts: simulatedWorkouts - 1,
-        seasonWorkouts: simulatedWorkouts,
-        currentLevel: levelDef,
-        previousLevel: prevLevelDef,
-        nextLevel: nextLevelDef,
-        leveledUp: previewLevel > 1,
-        workoutsToNextLevel: nextLevelDef ? Math.max(0, nextLevelDef.minWorkouts - simulatedWorkouts) : 0,
-        levelProgressPct: nextLevelDef ? 65 : 100,
-        milestonesHit: simulatedMilestones,
-        currentMilestoneTarget: (simulatedMilestones + 1) * MILESTONE_STEP,
-        milestoneProgress: 0,
-        workoutsToNextMilestone: MILESTONE_STEP,
-        justHitMilestone: true,
-        achievedMilestoneNumber: simulatedWorkouts,
-        cycleCodes: canonicalCodes,
-        completedCodesInCycle: canonicalCodes,
-        justCompletedCycle: true,
-        completedCyclesInSeason: previewLevel * 2,
-      },
-    });
-
-    setPreviewLevel((prev) => (prev >= 8 ? 1 : ((prev + 1) as SeasonLevelNumber)));
   };
 
   if (!authReady) {
@@ -759,6 +693,9 @@ function GymAppShell() {
     );
   }
 
+  const showFriendAlertBadge =
+    profile.friendRequestAlertsEnabled !== false && pendingIncomingCount > 0;
+
   const navItems: { id: AppTab; label: string; icon: typeof Dumbbell; badge?: number }[] = [
     { id: 'treinos', label: 'Treinos', icon: Dumbbell },
     { id: 'rodizio', label: 'Rodízio', icon: Flame },
@@ -768,7 +705,7 @@ function GymAppShell() {
       id: 'perfil',
       label: 'Perfil',
       icon: UserIcon,
-      badge: pendingIncomingCount > 0 ? pendingIncomingCount : undefined,
+      badge: showFriendAlertBadge ? pendingIncomingCount : undefined,
     },
   ];
 
@@ -791,9 +728,9 @@ function GymAppShell() {
               setSelectedWorkout(null);
               setActiveTab('treinos');
             }}
-            className="font-display text-xl font-bold tracking-tight text-[#111317] dark:text-zinc-100 whitespace-nowrap shrink-0 cursor-pointer"
+            className="whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center"
           >
-            ForjaFit
+            <BrandLogo size="md" />
           </button>
 
           <nav aria-label="Navegação principal" className="flex items-center gap-8 text-sm font-medium">
@@ -828,19 +765,26 @@ function GymAppShell() {
             <button
               type="button"
               onClick={() => {
-                if (rotation.suggestedWorkout) {
-                  setActiveTab('treinos');
-                  setSelectedWorkout(rotation.suggestedWorkout);
+                if (activeSessionWorkout && activeSessionIsToday) {
+                  handleRequestOpenWorkout(activeSessionWorkout);
+                } else if (rotation.suggestedWorkout) {
+                  handleRequestOpenWorkout(rotation.suggestedWorkout);
                 } else {
                   setSelectedWorkout(null);
                   setActiveTab('personal');
                 }
               }}
-              className="px-4 py-2 rounded-xl bg-[#111317] hover:bg-[#1B1F26] dark:bg-[#D94618] dark:hover:bg-[#BF3B12] text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className={`px-4 py-2 rounded-xl text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeSessionWorkout && activeSessionIsToday
+                  ? 'bg-amber-600 hover:bg-amber-700'
+                  : 'bg-[#111317] hover:bg-[#1B1F26] dark:bg-[#D94618] dark:hover:bg-[#BF3B12]'
+              }`}
             >
-              {rotation.suggestedWorkout
-                ? `Treinar agora (${rotation.suggestedWorkout.code})`
-                : 'Criar treino IA'}
+              {activeSessionWorkout && activeSessionIsToday
+                ? `Retomar Treino ${activeSessionWorkout.code}`
+                : rotation.suggestedWorkout
+                  ? `Treinar agora (${rotation.suggestedWorkout.code})`
+                  : 'Criar treino IA'}
             </button>
           </div>
         </div>
@@ -854,9 +798,12 @@ function GymAppShell() {
             setSelectedWorkout(null);
             setActiveTab('treinos');
           }}
-          className="font-display text-lg font-bold tracking-tight text-[#111317] dark:text-zinc-100 whitespace-nowrap cursor-pointer"
+          className="whitespace-nowrap cursor-pointer inline-flex items-center"
         >
-          ForjaFit
+          <BrandLogo
+            size="sm"
+            wordmarkClassName="font-display text-base font-bold tracking-tight text-[#111317] dark:text-zinc-100"
+          />
         </button>
         <span className="text-sm font-semibold text-[#111317] dark:text-zinc-100 truncate">
           {selectedWorkout ? `Treino ${selectedWorkout.code}` : pageTitles[activeTab]}
@@ -880,7 +827,7 @@ function GymAppShell() {
           ) : (
             (profile.displayName || 'A')[0]?.toUpperCase()
           )}
-          {pendingIncomingCount > 0 && (
+          {showFriendAlertBadge && (
             <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#D94618] ring-2 ring-white dark:ring-[#14171E]" />
           )}
         </button>
@@ -899,6 +846,7 @@ function GymAppShell() {
           <WorkoutRunnerSheet
             uid={user.uid}
             workout={selectedWorkout}
+            activeSession={effectiveActiveSession}
             onClose={() => setSelectedWorkout(null)}
             onWorkoutLogged={(result) => {
               const nextSeason = computeSeasonProgress(workouts, logs, {
@@ -907,11 +855,13 @@ function GymAppShell() {
                 workoutCode: result.workout.code,
                 dateKey: result.dateKey,
                 totalVolumeKg: result.totalVolumeKg,
+                countsForFoguinho: result.countsForFoguinho,
               });
               const isGrandCelebration =
-                nextSeason.justCompletedCycle ||
-                nextSeason.justHitMilestone ||
-                nextSeason.leveledUp;
+                result.countsForFoguinho &&
+                (nextSeason.justCompletedCycle ||
+                  nextSeason.justHitMilestone ||
+                  nextSeason.leveledUp);
               setSelectedWorkout(null);
               setCelebrationData({
                 workoutCode: result.workout.code,
@@ -920,6 +870,8 @@ function GymAppShell() {
                 totalVolumeKg: result.totalVolumeKg,
                 completedSets: result.completedSets,
                 completedExercises: result.completedExercises,
+                countsForFoguinho: result.countsForFoguinho,
+                startedDateKey: result.startedDateKey,
                 seasonProgress: nextSeason,
                 isGrandCelebration,
               });
@@ -936,16 +888,15 @@ function GymAppShell() {
             rotation={rotation}
             stats={stats}
             seasonProgress={seasonProgress}
+            activeSession={effectiveActiveSession}
             loadingWorkouts={loadingWorkouts}
             seeding={seeding}
             accessKey={quoteAccessKey}
-            nextPreviewLevel={previewLevel}
-            onSelectWorkout={(w) => setSelectedWorkout(w)}
+            onSelectWorkout={handleRequestOpenWorkout}
+            onDiscardActiveSession={handleDiscardActiveSession}
             onSeedStarter={handleSeedStarter}
             onGoToPersonal={() => setActiveTab('personal')}
             onGoToRodizio={() => setActiveTab('rodizio')}
-            onPreviewWorkoutAnimation={handlePreviewWorkoutAnimation}
-            onPreviewCycleAnimation={handlePreviewCycleAnimation}
           />
         ) : activeTab === 'rodizio' ? (
           <RodizioTab
@@ -954,6 +905,7 @@ function GymAppShell() {
             stats={stats}
             rotation={rotation}
             seasonProgress={seasonProgress}
+            activeSession={effectiveActiveSession}
             leaderboard={leaderboard}
             loadingLeaderboard={loadingLeaderboard}
             isPublicInRanking={isPublicInRanking}
@@ -961,10 +913,7 @@ function GymAppShell() {
             acceptedFriendIds={acceptedFriendIds}
             friendProfiles={friendProfiles}
             onToggleRankingVisibility={handleToggleRankingVisibility}
-            onSelectWorkout={(w) => {
-              setActiveTab('treinos');
-              setSelectedWorkout(w);
-            }}
+            onSelectWorkout={handleRequestOpenWorkout}
             onGoToWorkouts={() => setActiveTab('treinos')}
             onGoToFriends={handleGoToFriendsSection}
           />
@@ -988,9 +937,9 @@ function GymAppShell() {
             onSeedStarter={handleSeedStarter}
             onClearInitialWorkout={() => setPersonalJumpWorkoutId(null)}
             onProgramApplied={(msg) => {
-              setActiveTab('treinos');
               showToast(msg);
             }}
+            onGoToWorkouts={() => setActiveTab('treinos')}
           />
         ) : (
           <ProfileTab

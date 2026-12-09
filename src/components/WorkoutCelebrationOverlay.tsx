@@ -23,6 +23,8 @@ export interface CelebrationPayload {
   totalVolumeKg: number;
   completedSets: number;
   completedExercises: number;
+  countsForFoguinho?: boolean;
+  startedDateKey?: string;
   seasonProgress: SeasonProgressInfo;
   isGrandCelebration: boolean;
 }
@@ -52,9 +54,29 @@ interface LevelTheme {
 function getLevelTheme(
   progress: SeasonProgressInfo,
   isGrand: boolean,
+  scoredFoguinho: boolean,
 ): LevelTheme {
   const splitLabel = progress.cycleCodes.join('') || 'ABC';
   const lvl: SeasonLevelNumber = progress.currentLevel.level;
+
+  if (!scoredFoguinho) {
+    return {
+      kicker: 'Treino registrado no histórico · Fora do mesmo dia',
+      headline: 'Treino salvo, sem ponto no foguinho',
+      subtitle:
+        'Como este treino ficou aberto e só foi fechado após a virada do dia, a pontuação do foguinho não aumentou. Conclua e feche o próximo no mesmo dia para pontuar!',
+      darkBackdrop: false,
+      accentHex: '#64748B',
+      secondaryHex: '#94A3B8',
+      particleColors: [],
+      particleCount: 0,
+      burstWaves: 1,
+      flameScale: 1,
+      ringCount: 0,
+      hasHaloRays: false,
+      badgeType: 'check',
+    };
+  }
 
   if (!isGrand) {
     return {
@@ -236,11 +258,12 @@ export function WorkoutCelebrationOverlay({
 }: WorkoutCelebrationOverlayProps) {
   const prefersReducedMotion = useReducedMotion();
   const { seasonProgress, isGrandCelebration } = data;
+  const scoredFoguinho = data.countsForFoguinho !== false;
   const splitLabel = seasonProgress.cycleCodes.join('') || data.workoutCode.toUpperCase();
 
   const theme = useMemo(
-    () => getLevelTheme(seasonProgress, isGrandCelebration),
-    [seasonProgress, isGrandCelebration],
+    () => getLevelTheme(seasonProgress, isGrandCelebration, scoredFoguinho),
+    [seasonProgress, isGrandCelebration, scoredFoguinho],
   );
 
   // Animated flame counter: starts at previous season count and pops into new count
@@ -526,7 +549,7 @@ export function WorkoutCelebrationOverlay({
           <div className="flex items-center gap-3.5 text-left">
             <motion.div
               animate={
-                prefersReducedMotion
+                prefersReducedMotion || !scoredFoguinho
                   ? undefined
                   : countPopped
                     ? {
@@ -542,9 +565,18 @@ export function WorkoutCelebrationOverlay({
                 repeat: countPopped && isGrandCelebration ? Infinity : 0,
                 repeatDelay: 1.2,
               }}
-              className="relative w-12 h-12 rounded-2xl bg-[#D94618]/15 flex items-center justify-center shrink-0"
+              className={`relative w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
+                scoredFoguinho ? 'bg-[#D94618]/15' : 'bg-zinc-200/80 dark:bg-zinc-800'
+              }`}
             >
-              <Flame className="w-7 h-7 text-[#D94618] fill-[#F59E0B]" strokeWidth={2} />
+              <Flame
+                className={`w-7 h-7 ${
+                  scoredFoguinho
+                    ? 'text-[#D94618] fill-[#F59E0B]'
+                    : 'text-zinc-400 dark:text-zinc-500'
+                }`}
+                strokeWidth={2}
+              />
             </motion.div>
             <div>
               <p className={`text-[11px] ${theme.darkBackdrop ? 'text-zinc-400' : 'text-zinc-500 dark:text-zinc-400'}`}>
@@ -562,7 +594,13 @@ export function WorkoutCelebrationOverlay({
                 >
                   {displayedCount}
                 </motion.span>
-                <span className="text-xs font-mono font-semibold text-[#D94618]">+1 hoje</span>
+                {scoredFoguinho ? (
+                  <span className="text-xs font-mono font-semibold text-[#D94618]">+1 hoje</span>
+                ) : (
+                  <span className="text-xs font-mono font-medium text-amber-700 dark:text-amber-400">
+                    sem ponto (virou o dia)
+                  </span>
+                )}
               </div>
             </div>
           </div>
