@@ -449,13 +449,12 @@ export async function handleGenerateNutritionRequest(
     ],
   };
 
-  const modelCandidates: { model: string; supportsThinkingLevel: boolean }[] = [
-    { model: 'gemini-4-hydrogen', supportsThinkingLevel: true },
-    { model: 'gemini-3.1-flash-lite', supportsThinkingLevel: true },
-    { model: 'gemini-2.5-flash', supportsThinkingLevel: false },
+  const modelCandidates: { model: string; thinkingLevel: ThinkingLevel }[] = [
+    { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
+    { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
   ];
 
-  const promptContents = `Monte um cardápio e plano nutricional completo, prático e brasileiro para o seguinte perfil:\n${userContextLines.join('\n')}`;
+  const promptContents = `Monte um cardápio e plano nutricional completo, objetivo, prático e brasileiro (respostas concisas e diretas) para o seguinte perfil:\n${userContextLines.join('\n')}`;
 
   try {
     let responseText = '';
@@ -469,9 +468,7 @@ export async function handleGenerateNutritionRequest(
           contents: promptContents,
           config: {
             systemInstruction,
-            ...(candidate.supportsThinkingLevel
-              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-              : {}),
+            thinkingConfig: { thinkingLevel: candidate.thinkingLevel },
             responseMimeType: 'application/json',
             responseSchema,
           },

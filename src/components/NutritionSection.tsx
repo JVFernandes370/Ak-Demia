@@ -369,7 +369,7 @@ export function NutritionSection({
 
     setGenerating(true);
     try {
-      const idToken = await auth.currentUser?.getIdToken();
+      const idToken = (await auth.currentUser?.getIdToken())?.trim();
       if (!idToken) {
         throw new Error('Sessão expirada. Faça login novamente para gerar seu plano alimentar.');
       }
@@ -399,9 +399,32 @@ export function NutritionSection({
         }),
       });
 
-      const data = (await resp.json()) as GeneratedNutritionResult & { error?: string };
-      if (!resp.ok) {
-        throw new Error(data.error || 'Não foi possível montar o cardápio agora. Tente novamente.');
+      const contentType = resp.headers.get('content-type') || '';
+      const rawText = await resp.text();
+      if (!contentType.includes('application/json')) {
+        if (resp.status === 502 || resp.status === 504) {
+          throw new Error(
+            'A geração do cardápio demorou mais do que o esperado. Tente novamente em instantes.',
+          );
+        }
+        throw new Error(
+          'O servidor de Nutrição IA não está disponível nesta hospedagem. Publique novamente o site ou abra pelo link do servidor ativo.',
+        );
+      }
+
+      let data: (GeneratedNutritionResult & { error?: string }) | null = null;
+      try {
+        data = rawText
+          ? (JSON.parse(rawText) as GeneratedNutritionResult & { error?: string })
+          : null;
+      } catch {
+        throw new Error(
+          'O servidor retornou uma resposta incompleta ao montar o cardápio. Tente novamente.',
+        );
+      }
+
+      if (!resp.ok || !data) {
+        throw new Error(data?.error || 'Não foi possível montar o cardápio agora. Tente novamente.');
       }
 
       const persisted = await saveNutritionPlan(uid, data);
@@ -416,7 +439,14 @@ export function NutritionSection({
       }
       setSuccessMsg('Cardápio montado e salvo no seu perfil.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Erro ao gerar o plano alimentar com IA.');
+      const msg = err instanceof Error ? err.message : '';
+      if (!msg || /did not match the expected pattern/i.test(msg)) {
+        setErrorMsg(
+          'Não foi possível se comunicar com o servidor de Nutrição IA. Atualize a página e tente novamente.',
+        );
+      } else {
+        setErrorMsg(msg);
+      }
     } finally {
       setGenerating(false);
     }

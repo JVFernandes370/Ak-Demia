@@ -17,13 +17,34 @@ async function startServer() {
   });
 
   app.post('/api/ai/generate-workout', async (req, res) => {
-    const result = await handleGenerateWorkoutRequest(req.headers.authorization, req.body);
-    return res.status(result.status).json(result.body);
+    try {
+      const result = await handleGenerateWorkoutRequest(req.headers.authorization, req.body);
+      return res.status(result.status).json(result.body);
+    } catch (err) {
+      console.error('Unhandled /api/ai/generate-workout error:', err);
+      return res.status(500).json({
+        error: 'Erro interno ao gerar o treino. Tente novamente em instantes.',
+      });
+    }
   });
 
   app.post('/api/ai/generate-nutrition', async (req, res) => {
-    const result = await handleGenerateNutritionRequest(req.headers.authorization, req.body);
-    return res.status(result.status).json(result.body);
+    try {
+      const result = await handleGenerateNutritionRequest(req.headers.authorization, req.body);
+      return res.status(result.status).json(result.body);
+    } catch (err) {
+      console.error('Unhandled /api/ai/generate-nutrition error:', err);
+      return res.status(500).json({
+        error: 'Erro interno ao gerar o plano nutricional. Tente novamente em instantes.',
+      });
+    }
+  });
+
+  app.use('/api', (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    console.error('API middleware error:', err);
+    return res.status(400).json({
+      error: 'Requisição inválida ao servidor do Personal IA.',
+    });
   });
 
   if (process.env.NODE_ENV !== 'production') {
