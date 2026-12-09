@@ -36,25 +36,23 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#E9ECEF] flex justify-center">
-          <div className="w-full max-w-[430px] min-h-screen bg-[#F6F7F8] flex items-center justify-center p-5 shadow-xl shadow-black/5">
-            <div className="w-full bg-white rounded-3xl border border-zinc-200 p-7 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-[#D94618]/10 text-[#D94618] flex items-center justify-center mx-auto mb-4">
-                <AlertTriangle className="w-6 h-6" />
-              </div>
-              <h2 className="font-display text-xl font-semibold text-[#111317] mb-2">
-                Algo interrompeu seu treino
-              </h2>
-              <p className="text-sm text-zinc-600 leading-relaxed mb-6">{this.state.message}</p>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#111317] text-white text-sm font-medium flex items-center justify-center gap-2 hover:bg-[#1B1F26] transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-                Recarregar aplicativo
-              </button>
+        <div className="min-h-screen bg-[#F6F7F8] flex items-center justify-center p-5">
+          <div className="w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-7 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-[#D94618]/10 text-[#D94618] flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle className="w-6 h-6" />
             </div>
+            <h2 className="font-display text-xl font-semibold text-[#111317] mb-2">
+              Algo interrompeu seu treino
+            </h2>
+            <p className="text-sm text-zinc-600 leading-relaxed mb-6">{this.state.message}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#111317] text-white text-sm font-medium flex items-center justify-center gap-2 hover:bg-[#1B1F26] transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Recarregar aplicativo
+            </button>
           </div>
         </div>
       );

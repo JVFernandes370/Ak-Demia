@@ -9,7 +9,18 @@ import {
   updateProfile,
   type User,
 } from 'firebase/auth';
-import { ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail, RefreshCw, User as UserIcon } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  RefreshCw,
+  User as UserIcon,
+} from 'lucide-react';
 import { auth, googleProvider } from '../lib/firebase';
 import { APP_IMAGES } from '../data/starterProgram';
 import { ResilientImage } from './ResilientImage';
@@ -35,19 +46,22 @@ function mapAuthError(err: unknown): string {
     case 'auth/invalid-email':
       return 'Digite um endereço de e-mail válido.';
     case 'auth/popup-closed-by-user':
-      return 'A janela de login do Google foi fechada antes da conclusão.';
+      return 'A janela de login do Google foi fechada antes da conclusão. Tente novamente.';
+    case 'auth/popup-blocked':
+      return 'O navegador bloqueou o pop-up do Google. Permita pop-ups para este site e tente novamente.';
     case 'auth/operation-not-allowed':
-      return 'O login por E-mail/Senha ainda não foi ativado no Console do Firebase (Authentication → Sign-in method → E-mail/senha). Enquanto isso, você pode entrar imediatamente com sua conta Google abaixo.';
+      return 'O provedor E-mail/Senha ainda precisa ser ativado no Firebase Console (Authentication → Sign-in method → E-mail/senha). Use o botão "Entrar com Google" acima para acessar imediatamente.';
     case 'auth/unauthorized-domain':
-      return 'Domínio não autorizado no Firebase. No Firebase Console, acesse Authentication → Settings → Authorized domains e adicione o domínio do seu site (ex.: seu-usuario.github.io).';
+      return 'Domínio não autorizado no Firebase. No Firebase Console, acesse Authentication → Settings → Authorized domains e adicione o domínio atual do site.';
     case 'auth/too-many-requests':
       return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
     default:
-      return 'Não foi possível concluir a autenticação. Tente novamente.';
+      return 'Não foi possível concluir a autenticação. Tente entrar com Google ou tente novamente.';
   }
 }
 
 export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreenProps) {
+  const [showEmailForm, setShowEmailForm] = useState(false);
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -115,9 +129,8 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
 
   if (unverifiedUser) {
     return (
-      <div className="min-h-screen bg-[#E9ECEF] flex justify-center">
-        <div className="w-full max-w-[430px] min-h-screen bg-[#F6F7F8] flex items-center justify-center p-5 shadow-[0_0_40px_rgba(17,19,23,0.08)]">
-          <div className="w-full bg-white rounded-3xl border border-zinc-200 p-6">
+      <div className="min-h-screen bg-[#F6F7F8] flex items-center justify-center p-5">
+        <div className="w-full max-w-md bg-white rounded-3xl border border-zinc-200 p-6 sm:p-8">
           <p className="font-display text-lg font-bold tracking-tight text-[#111317] mb-6">ForjaFit</p>
           <div className="w-12 h-12 rounded-2xl bg-[#0D9488]/10 text-[#0D9488] flex items-center justify-center mb-4">
             <Mail className="w-6 h-6" />
@@ -177,99 +190,64 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
               Voltar para outra conta
             </button>
           </div>
-          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#E9ECEF] flex justify-center">
-      <div className="w-full max-w-[430px] min-h-screen bg-[#F6F7F8] flex flex-col shadow-[0_0_40px_rgba(17,19,23,0.08)]">
-        {/* Mobile Editorial Hero Header */}
-        <div className="relative h-[230px] shrink-0 overflow-hidden bg-[#111317]">
-          <ResilientImage
-            src={APP_IMAGES.hero}
-            alt="Academia moderna equipada com barras e kettlebells sob iluminação natural"
-            fallbackTitle="ForjaFit Studio"
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/25" />
+    <div className="min-h-screen bg-[#F6F7F8] flex flex-col lg:grid lg:grid-cols-12 items-stretch">
+      {/* Editorial Hero Column (Compact header on mobile, full height split on desktop) */}
+      <div className="relative h-[230px] sm:h-[280px] lg:h-auto lg:min-h-screen lg:col-span-6 xl:col-span-7 shrink-0 overflow-hidden bg-[#111317]">
+        <ResilientImage
+          src={APP_IMAGES.hero}
+          alt="Academia moderna equipada com barras e kettlebells sob iluminação natural"
+          fallbackTitle="ForjaFit Studio"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/25" />
 
-          <div className="relative z-10 h-full flex flex-col justify-between p-5 text-white">
-            <div className="flex items-center justify-between">
-              <span className="font-display text-xl font-bold tracking-tight">ForjaFit</span>
-              <span className="text-[11px] text-zinc-300 tracking-wide">App de Academia</span>
-            </div>
+        <div className="relative z-10 h-full flex flex-col justify-between p-5 sm:p-8 lg:p-14 text-white">
+          <div className="flex items-center justify-between">
+            <span className="font-display text-xl sm:text-2xl font-bold tracking-tight">ForjaFit</span>
+            <span className="text-[11px] sm:text-xs text-zinc-300 tracking-wide">
+              Personal IA · Evolução Física
+            </span>
+          </div>
 
-            <div>
-              <h1
-                className="font-display text-2xl font-semibold tracking-tight leading-[1.15] text-white mb-2"
-                style={{ textWrap: 'balance' }}
-              >
-                Seus treinos, personal e evolução no celular.
-              </h1>
-              <p className="text-xs text-zinc-200 leading-relaxed">
-                Guia passo a passo, carga ideal, cálculo de dias treinados e gráficos físicos.
-              </p>
+          <div className="max-w-xl">
+            <h1
+              className="font-display text-2xl sm:text-3xl lg:text-5xl font-semibold tracking-tight leading-[1.12] text-white mb-2 sm:mb-4"
+              style={{ textWrap: 'balance' }}
+            >
+              Treinos sob medida com IA, rodízio diário e evolução antropométrica.
+            </h1>
+            <p className="text-xs sm:text-base text-zinc-200 leading-relaxed max-w-lg">
+              Monte fichas inteligentes respeitando seu objetivo e limitações físicas, acompanhe sua
+              frequência semanal e monitore cada medida corporal.
+            </p>
+            <div className="hidden lg:flex mt-6 pt-5 border-t border-white/15 flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-300">
+              <span>Assistente Personal IA</span>
+              <span aria-hidden="true">·</span>
+              <span>Rodízio inteligente de treinos</span>
+              <span aria-hidden="true">·</span>
+              <span>Avaliação antropométrica periódica</span>
             </div>
           </div>
         </div>
+      </div>
 
-        {/* Mobile Authentication Card */}
-        <div className="flex-1 -mt-5 relative z-20 px-4 pb-8">
-          <div className="w-full bg-white rounded-3xl border border-zinc-200/90 p-5 shadow-xs">
-            <div className="mb-5">
-              <h2 className="font-display text-xl font-semibold text-[#111317] tracking-tight">
-              {mode === 'login'
-                ? 'Entrar na sua conta'
-                : mode === 'register'
-                  ? 'Criar perfil de treino'
-                  : 'Recuperar senha'}
+      {/* Authentication Column */}
+      <div className="flex-1 -mt-5 lg:mt-0 relative z-20 lg:col-span-6 xl:col-span-5 flex items-start lg:items-center justify-center px-4 pb-8 sm:p-8 lg:p-12">
+        <div className="w-full max-w-md bg-white rounded-3xl border border-zinc-200/90 p-5 sm:p-8 shadow-xs">
+          <div className="mb-5">
+            <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#111317] tracking-tight">
+              Acesse sua conta
             </h2>
             <p className="text-sm text-zinc-500 mt-1">
-              {mode === 'login'
-                ? 'Acesse sua ficha de treinos, histórico e gráficos.'
-                : mode === 'register'
-                  ? 'Cadastre-se para salvar seu histórico e evolução.'
-                  : 'Informe seu e-mail para receber o link de redefinição.'}
+              Entre em um toque com sua conta Google para sincronizar seus treinos no celular e no computador.
             </p>
           </div>
-
-          {mode !== 'reset' && (
-            <div className="grid grid-cols-2 gap-1 p-1 bg-zinc-100 rounded-xl mb-6">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('login');
-                  setError(null);
-                  setNotice(null);
-                }}
-                className={`min-h-[42px] rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                  mode === 'login'
-                    ? 'bg-white text-[#111317] shadow-xs'
-                    : 'text-zinc-600 hover:text-[#111317]'
-                }`}
-              >
-                Entrar
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('register');
-                  setError(null);
-                  setNotice(null);
-                }}
-                className={`min-h-[42px] rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                  mode === 'register'
-                    ? 'bg-white text-[#111317] shadow-xs'
-                    : 'text-zinc-600 hover:text-[#111317]'
-                }`}
-              >
-                Criar conta
-              </button>
-            </div>
-          )}
 
           {notice && (
             <div className="mb-4 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-xs text-teal-800">
@@ -283,154 +261,205 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
             </div>
           )}
 
-          <form onSubmit={handleEmailSubmit} className="space-y-4">
-            {mode === 'register' && (
-              <div>
-                <label htmlFor="auth-name" className="block text-xs font-medium text-zinc-700 mb-1.5">
-                  Nome completo
-                </label>
-                <div className="relative">
-                  <UserIcon className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="auth-name"
-                    type="text"
-                    required
-                    maxLength={80}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Ex.: Mariana Oliveira"
-                    className="w-full min-h-[46px] pl-10 pr-4 rounded-xl border border-zinc-200 bg-zinc-50/50 text-sm text-[#111317] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618]"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="auth-email" className="block text-xs font-medium text-zinc-700 mb-1.5">
-                E-mail
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  id="auth-email"
-                  type="email"
-                  required
-                  maxLength={120}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="voce@exemplo.com"
-                  className="w-full min-h-[46px] pl-10 pr-4 rounded-xl border border-zinc-200 bg-zinc-50/50 text-sm text-[#111317] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618]"
-                />
-              </div>
-            </div>
-
-            {mode !== 'reset' && (
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="auth-password" className="text-xs font-medium text-zinc-700">
-                    Senha
-                  </label>
-                  {mode === 'login' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode('reset');
-                        setError(null);
-                      }}
-                      className="text-xs font-medium text-[#D94618] hover:underline cursor-pointer"
-                    >
-                      Esqueci minha senha
-                    </button>
-                  )}
-                </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="auth-password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mínimo de 6 caracteres"
-                    className="w-full min-h-[46px] pl-10 pr-12 rounded-xl border border-zinc-200 bg-zinc-50/50 text-sm text-[#111317] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618]"
-                  />
-                  <button
-                    type="button"
-                    aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-zinc-500 hover:text-[#111317] cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] active:scale-[0.99] text-white text-sm font-medium flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
-            >
-              <span>
-                {loading
-                  ? 'Aguarde...'
-                  : mode === 'login'
-                    ? 'Entrar com e-mail'
-                    : mode === 'register'
-                      ? 'Cadastrar e começar'
-                      : 'Enviar link de recuperação'}
-              </span>
-              {!loading && <ArrowRight className="w-4 h-4" />}
-            </button>
-
-            {mode === 'reset' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('login');
-                  setError(null);
-                }}
-                className="w-full min-h-[44px] text-sm font-medium text-zinc-600 hover:text-[#111317] cursor-pointer"
-              >
-                Voltar ao login
-              </button>
-            )}
-          </form>
-
-          <div className="relative my-6 flex items-center justify-center">
-            <div className="w-full border-t border-zinc-200" />
-            <span className="bg-white px-3 text-xs text-zinc-400 whitespace-nowrap">ou acesso rápido</span>
-            <div className="w-full border-t border-zinc-200" />
-          </div>
-
+          {/* Primary Instant Google Login (Active out-of-the-box in Firebase) */}
           <button
             type="button"
             disabled={loading}
             onClick={handleGoogleLogin}
-            className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#111317] hover:bg-[#1B1F26] active:scale-[0.99] text-white text-sm font-medium flex items-center justify-center gap-3 transition-all cursor-pointer disabled:opacity-60"
+            className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] active:scale-[0.99] text-white text-sm font-medium flex items-center justify-center gap-3 transition-all cursor-pointer disabled:opacity-60"
           >
-            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="#EA4335"
-                d="M12 10.2v3.9h5.4c-.2 1.2-1.4 3.6-5.4 3.6-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.1 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"
-              />
-              <path
-                fill="#34A853"
-                d="M3.3 7.5l3.2 2.3C7.4 7.7 9.5 6.2 12 6.2c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.1 14.6 2.2 12 2.2c-3.8 0-7.1 2.1-8.7 5.3z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M12 21.8c2.6 0 4.8-.9 6.4-2.3l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.8-5.6-4.2l-3.2 2.5c1.6 3.3 5 5.5 8.8 5.5z"
-              />
-              <path
-                fill="#4285F4"
-                d="M21.4 12.2c0-.7-.1-1.3-.2-2H12v3.9h5.4c-.3 1.4-1.1 2.5-2.1 3.2l3 2.5c1.8-1.7 3.1-4.3 3.1-7.6z"
-              />
-            </svg>
-            <span>Entrar com Google</span>
+            <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0">
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#EA4335"
+                  d="M12 10.2v3.9h5.4c-.2 1.2-1.4 3.6-5.4 3.6-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.1 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M3.3 7.5l3.2 2.3C7.4 7.7 9.5 6.2 12 6.2c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.1 14.6 2.2 12 2.2c-3.8 0-7.1 2.1-8.7 5.3z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M12 21.8c2.6 0 4.8-.9 6.4-2.3l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.8-5.6-4.2l-3.2 2.5c1.6 3.3 5 5.5 8.8 5.5z"
+                />
+                <path
+                  fill="#4285F4"
+                  d="M21.4 12.2c0-.7-.1-1.3-.2-2H12v3.9h5.4c-.3 1.4-1.1 2.5-2.1 3.2l3 2.5c1.8-1.7 3.1-4.3 3.1-7.6z"
+                />
+              </svg>
+            </span>
+            <span>{loading ? 'Conectando...' : 'Entrar com Google'}</span>
           </button>
+
+          <div className="relative my-5 flex items-center justify-center">
+            <div className="w-full border-t border-zinc-200" />
+            <button
+              type="button"
+              onClick={() => {
+                setShowEmailForm((prev) => !prev);
+                setError(null);
+              }}
+              className="bg-white px-3 text-xs text-zinc-500 hover:text-[#111317] whitespace-nowrap inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>ou usar e-mail e senha</span>
+              {showEmailForm ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+            <div className="w-full border-t border-zinc-200" />
           </div>
+
+          {showEmailForm && (
+            <div className="space-y-4">
+              {mode !== 'reset' && (
+                <div className="grid grid-cols-2 gap-1 p-1 bg-zinc-100 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('login');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className={`min-h-[40px] rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      mode === 'login'
+                        ? 'bg-white text-[#111317] shadow-xs'
+                        : 'text-zinc-600 hover:text-[#111317]'
+                    }`}
+                  >
+                    Entrar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('register');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className={`min-h-[40px] rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      mode === 'register'
+                        ? 'bg-white text-[#111317] shadow-xs'
+                        : 'text-zinc-600 hover:text-[#111317]'
+                    }`}
+                  >
+                    Criar conta
+                  </button>
+                </div>
+              )}
+
+              <form onSubmit={handleEmailSubmit} className="space-y-3.5">
+                {mode === 'register' && (
+                  <div>
+                    <label htmlFor="auth-name" className="block text-xs font-medium text-zinc-700 mb-1.5">
+                      Nome completo
+                    </label>
+                    <div className="relative">
+                      <UserIcon className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        id="auth-name"
+                        type="text"
+                        required
+                        maxLength={80}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Ex.: Mariana Oliveira"
+                        className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-zinc-200 bg-zinc-50/50 text-sm text-[#111317] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618]"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="auth-email" className="block text-xs font-medium text-zinc-700 mb-1.5">
+                    E-mail
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      id="auth-email"
+                      type="email"
+                      required
+                      maxLength={120}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="voce@exemplo.com"
+                      className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-zinc-200 bg-zinc-50/50 text-sm text-[#111317] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618]"
+                    />
+                  </div>
+                </div>
+
+                {mode !== 'reset' && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label htmlFor="auth-password" className="text-xs font-medium text-zinc-700">
+                        Senha
+                      </label>
+                      {mode === 'login' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMode('reset');
+                            setError(null);
+                          }}
+                          className="text-xs font-medium text-[#D94618] hover:underline cursor-pointer"
+                        >
+                          Esqueci minha senha
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        id="auth-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Mínimo de 6 caracteres"
+                        className="w-full min-h-[44px] pl-10 pr-12 rounded-xl border border-zinc-200 bg-zinc-50/50 text-sm text-[#111317] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618]"
+                      />
+                      <button
+                        type="button"
+                        aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-zinc-500 hover:text-[#111317] cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#111317] hover:bg-[#1B1F26] active:scale-[0.99] text-white text-sm font-medium flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                >
+                  <span>
+                    {loading
+                      ? 'Aguarde...'
+                      : mode === 'login'
+                        ? 'Entrar com e-mail'
+                        : mode === 'register'
+                          ? 'Cadastrar e começar'
+                          : 'Enviar link de recuperação'}
+                  </span>
+                  {!loading && <ArrowRight className="w-4 h-4" />}
+                </button>
+
+                {mode === 'reset' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('login');
+                      setError(null);
+                    }}
+                    className="w-full min-h-[40px] text-xs font-medium text-zinc-600 hover:text-[#111317] cursor-pointer"
+                  >
+                    Voltar ao login
+                  </button>
+                )}
+              </form>
+            </div>
+          )}
         </div>
       </div>
     </div>

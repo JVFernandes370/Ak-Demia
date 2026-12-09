@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Perfil do aluno ou praticante da academia com metas semanais, medidas base e identificação do personal responsável.",
+      "description": "Perfil do aluno ou praticante da academia com metas semanais, altura, idade e intervalo de reavaliação periódica.",
       "type": "object",
       "properties": {
         "uid": {
@@ -46,13 +46,18 @@
           "type": "string",
           "minLength": 0,
           "maxLength": 80,
-          "description": "Nome do Personal Trainer responsável."
+          "description": "Identificação do assistente ou responsável pelo plano."
         },
         "trainerCref": {
           "type": "string",
           "minLength": 0,
           "maxLength": 40,
-          "description": "Registro CREF do Personal Trainer."
+          "description": "Registro opcional."
+        },
+        "reassessmentMonths": {
+          "type": "integer",
+          "enum": [1, 3, 6],
+          "description": "Intervalo de aviso para reavaliação antropométrica periódica em meses (1, 3 ou 6)."
         },
         "starterSeeded": {
           "type": "boolean",
@@ -84,9 +89,33 @@
         "updatedAt"
       ]
     },
+    "UserAvatar": {
+      "title": "UserAvatar",
+      "description": "Foto de perfil compactada isolada do documento principal do usuário.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 45000,
+          "pattern": "^(|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "photoDataUrl", "updatedAt"]
+    },
     "WorkoutPlan": {
       "title": "WorkoutPlan",
-      "description": "Ficha de treino montada pelo Personal Trainer para o aluno seguir.",
+      "description": "Ficha de treino montada pela IA ou manualmente para o aluno seguir com rodízio diário.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -249,7 +278,7 @@
     },
     "WorkoutLog": {
       "title": "WorkoutLog",
-      "description": "Registro concluído de treino no histórico do aluno, utilizado para calcular dias treinados e volume.",
+      "description": "Registro concluído de treino no histórico do aluno, utilizado para calcular dias treinados, rodízio e volume.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -328,7 +357,7 @@
     },
     "BodyMetric": {
       "title": "BodyMetric",
-      "description": "Medição física periódica para gráficos de evolução de peso, percentual de gordura e massa muscular.",
+      "description": "Avaliação física e dados antropométricos periódicos (peso, altura, gordura, massa muscular e medidas corporais).",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -346,13 +375,31 @@
         "weightKg": {
           "type": "number"
         },
+        "heightCm": {
+          "type": "number"
+        },
         "bodyFatPct": {
           "type": "number"
         },
         "muscleMassKg": {
           "type": "number"
         },
+        "chestCm": {
+          "type": "number"
+        },
         "waistCm": {
+          "type": "number"
+        },
+        "hipCm": {
+          "type": "number"
+        },
+        "armCm": {
+          "type": "number"
+        },
+        "thighCm": {
+          "type": "number"
+        },
+        "calfCm": {
           "type": "number"
         },
         "notes": {
@@ -387,9 +434,13 @@
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Perfil privado e PII do usuário autenticado."
     },
+    "/users/{userId}/avatar/{avatarId}": {
+      "schema": { "$ref": "#/entities/UserAvatar" },
+      "description": "Foto de perfil compactada isolada do documento do usuário."
+    },
     "/users/{userId}/workouts/{workoutId}": {
       "schema": { "$ref": "#/entities/WorkoutPlan" },
-      "description": "Fichas de treino montadas pelo personal para o aluno."
+      "description": "Fichas de treino montadas pelo assistente de IA ou manualmente."
     },
     "/users/{userId}/workouts/{workoutId}/exercises/{exerciseId}": {
       "schema": { "$ref": "#/entities/WorkoutExercise" },
@@ -397,11 +448,11 @@
     },
     "/users/{userId}/workoutLogs/{logId}": {
       "schema": { "$ref": "#/entities/WorkoutLog" },
-      "description": "Histórico imutável de sessões de treino concluídas para cálculo de dias treinados."
+      "description": "Histórico imutável de sessões de treino concluídas para cálculo de dias treinados e rodízio."
     },
     "/users/{userId}/bodyMetrics/{metricId}": {
       "schema": { "$ref": "#/entities/BodyMetric" },
-      "description": "Registros de evolução física corporal para gráficos temporais."
+      "description": "Registros antropométricos e evolução física periódica para gráficos temporais."
     }
   }
 }

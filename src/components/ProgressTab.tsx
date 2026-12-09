@@ -11,49 +11,73 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  BellRing,
   Calendar,
+  Check,
   ChevronDown,
   ChevronUp,
   History,
   Plus,
+  Ruler,
   Scale,
   Trash2,
   TrendingUp,
   X,
 } from 'lucide-react';
-import { FEELING_LABELS, type BodyMetric, type WorkoutLog } from '../types/gym';
 import {
+  FEELING_LABELS,
+  type BodyMetric,
+  type ReassessmentMonths,
+  type UserProfile,
+  type WorkoutLog,
+} from '../types/gym';
+import {
+  computeReassessmentStatus,
   deleteBodyMetric,
   deleteWorkoutLog,
   formatDateKeyBr,
   formatShortDateBr,
   getTodayDateKey,
   saveBodyMetric,
+  updateReassessmentMonths,
   type TrainingStats,
 } from '../lib/gymService';
 
 interface ProgressTabProps {
   uid: string;
+  profile: UserProfile;
   logs: WorkoutLog[];
   metrics: BodyMetric[];
   stats: TrainingStats;
 }
 
-type ChartKey = 'weightKg' | 'muscleMassKg' | 'bodyFatPct' | 'volume';
+type ChartKey = 'weightKg' | 'muscleMassKg' | 'bodyFatPct' | 'waistCm' | 'volume';
 
-export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
+export function ProgressTab({ uid, profile, logs, metrics, stats }: ProgressTabProps) {
   const [activeChart, setActiveChart] = useState<ChartKey>('weightKg');
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+  const [updatingInterval, setUpdatingInterval] = useState(false);
 
-  // Body metric form state
+  // Anthropometric assessment form state
   const [showMetricModal, setShowMetricModal] = useState(false);
   const [mDate, setMDate] = useState(getTodayDateKey());
   const [mWeight, setMWeight] = useState(74);
+  const [mHeight, setMHeight] = useState(profile.heightCm || 175);
   const [mFat, setMFat] = useState(18);
   const [mMuscle, setMMuscle] = useState(35);
+  const [mChest, setMChest] = useState(96);
   const [mWaist, setMWaist] = useState(82);
+  const [mHip, setMHip] = useState(98);
+  const [mArm, setMArm] = useState(34);
+  const [mThigh, setMThigh] = useState(56);
+  const [mCalf, setMCalf] = useState(37);
   const [mNotes, setMNotes] = useState('');
   const [savingMetric, setSavingMetric] = useState(false);
+
+  const intervalMonths: ReassessmentMonths =
+    profile.reassessmentMonths === 1 || profile.reassessmentMonths === 6
+      ? profile.reassessmentMonths
+      : 3;
 
   const sortedMetricsAsc = useMemo(
     () => [...metrics].sort((a, b) => a.dateKey.localeCompare(b.dateKey)),
@@ -63,19 +87,30 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
   const latestMetric = sortedMetricsAsc[sortedMetricsAsc.length - 1] || null;
   const firstMetric = sortedMetricsAsc[0] || null;
 
-  const weightDelta =
-    latestMetric && firstMetric && sortedMetricsAsc.length > 1
-      ? Number((latestMetric.weightKg - firstMetric.weightKg).toFixed(1))
-      : null;
+  const reassessment = useMemo(
+    () => computeReassessmentStatus(metrics, intervalMonths),
+    [metrics, intervalMonths],
+  );
 
-  const muscleDelta =
-    latestMetric && firstMetric && sortedMetricsAsc.length > 1
-      ? Number((latestMetric.muscleMassKg - firstMetric.muscleMassKg).toFixed(1))
-      : null;
+  const calcDelta = (latestVal?: number, firstVal?: number): number | null => {
+    if (
+      sortedMetricsAsc.length < 2 ||
+      typeof latestVal !== 'number' ||
+      typeof firstVal !== 'number'
+    ) {
+      return null;
+    }
+    return Number((latestVal - firstVal).toFixed(1));
+  };
 
-  const fatDelta =
-    latestMetric && firstMetric && sortedMetricsAsc.length > 1
-      ? Number((latestMetric.bodyFatPct - firstMetric.bodyFatPct).toFixed(1))
+  const weightDelta = calcDelta(latestMetric?.weightKg, firstMetric?.weightKg);
+  const muscleDelta = calcDelta(latestMetric?.muscleMassKg, firstMetric?.muscleMassKg);
+  const fatDelta = calcDelta(latestMetric?.bodyFatPct, firstMetric?.bodyFatPct);
+
+  const effectiveHeight = latestMetric?.heightCm || profile.heightCm || 175;
+  const latestBmi =
+    latestMetric && effectiveHeight >= 100
+      ? Number((latestMetric.weightKg / ((effectiveHeight / 100) * (effectiveHeight / 100))).toFixed(1))
       : null;
 
   const bodyChartData = useMemo(
@@ -107,11 +142,17 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
 
   const openNewMetric = () => {
     setMDate(getTodayDateKey());
+    setMHeight(latestMetric?.heightCm || profile.heightCm || 175);
     if (latestMetric) {
       setMWeight(latestMetric.weightKg);
       setMFat(latestMetric.bodyFatPct);
       setMMuscle(latestMetric.muscleMassKg);
+      setMChest(latestMetric.chestCm ?? 96);
       setMWaist(latestMetric.waistCm);
+      setMHip(latestMetric.hipCm ?? 98);
+      setMArm(latestMetric.armCm ?? 34);
+      setMThigh(latestMetric.thighCm ?? 56);
+      setMCalf(latestMetric.calfCm ?? 37);
     }
     setMNotes('');
     setShowMetricModal(true);
@@ -124,9 +165,15 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
       await saveBodyMetric(uid, null, {
         dateKey: mDate,
         weightKg: mWeight,
+        heightCm: mHeight,
         bodyFatPct: mFat,
         muscleMassKg: mMuscle,
+        chestCm: mChest,
         waistCm: mWaist,
+        hipCm: mHip,
+        armCm: mArm,
+        thighCm: mThigh,
+        calfCm: mCalf,
         notes: mNotes,
       });
       setShowMetricModal(false);
@@ -135,35 +182,167 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
     }
   };
 
+  const handleSelectInterval = async (months: ReassessmentMonths) => {
+    if (updatingInterval || months === intervalMonths) return;
+    setUpdatingInterval(true);
+    try {
+      await updateReassessmentMonths(uid, months);
+    } finally {
+      setUpdatingInterval(false);
+    }
+  };
+
   const chartMeta: Record<ChartKey, { title: string; unit: string; color: string }> = {
     weightKg: { title: 'Peso corporal', unit: 'kg', color: '#111317' },
     muscleMassKg: { title: 'Massa muscular', unit: 'kg', color: '#0D9488' },
     bodyFatPct: { title: 'Percentual de gordura', unit: '%', color: '#D94618' },
+    waistCm: { title: 'Circunferência de cintura', unit: 'cm', color: '#0D9488' },
     volume: { title: 'Volume por treino', unit: 'kg', color: '#D94618' },
   };
 
+  const anthropometricCards = [
+    {
+      label: 'Altura',
+      value: `${effectiveHeight} cm`,
+      delta: null as number | null,
+      unit: 'cm',
+    },
+    {
+      label: 'IMC atual',
+      value: latestBmi !== null ? `${latestBmi}` : '—',
+      delta: null as number | null,
+      unit: '',
+    },
+    {
+      label: 'Peito / Tórax',
+      value: latestMetric?.chestCm ? `${latestMetric.chestCm} cm` : '—',
+      delta: calcDelta(latestMetric?.chestCm, firstMetric?.chestCm),
+      unit: 'cm',
+    },
+    {
+      label: 'Cintura',
+      value: latestMetric ? `${latestMetric.waistCm} cm` : '—',
+      delta: calcDelta(latestMetric?.waistCm, firstMetric?.waistCm),
+      unit: 'cm',
+    },
+    {
+      label: 'Quadril',
+      value: latestMetric?.hipCm ? `${latestMetric.hipCm} cm` : '—',
+      delta: calcDelta(latestMetric?.hipCm, firstMetric?.hipCm),
+      unit: 'cm',
+    },
+    {
+      label: 'Braço',
+      value: latestMetric?.armCm ? `${latestMetric.armCm} cm` : '—',
+      delta: calcDelta(latestMetric?.armCm, firstMetric?.armCm),
+      unit: 'cm',
+    },
+    {
+      label: 'Coxa',
+      value: latestMetric?.thighCm ? `${latestMetric.thighCm} cm` : '—',
+      delta: calcDelta(latestMetric?.thighCm, firstMetric?.thighCm),
+      unit: 'cm',
+    },
+    {
+      label: 'Panturrilha',
+      value: latestMetric?.calfCm ? `${latestMetric.calfCm} cm` : '—',
+      delta: calcDelta(latestMetric?.calfCm, firstMetric?.calfCm),
+      unit: 'cm',
+    },
+  ];
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 lg:space-y-7">
       {/* Header */}
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-zinc-500">Evolução física e consistência</p>
-          <h1 className="font-display text-2xl font-semibold text-[#111317] tracking-tight mt-0.5">
-            Progresso
+          <p className="text-xs font-medium text-zinc-500">Evolução física e antropometria</p>
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#111317] tracking-tight mt-0.5">
+            Progresso e medidas
           </h1>
         </div>
         <button
           type="button"
           onClick={openNewMetric}
-          className="min-h-[42px] px-3.5 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="min-h-[46px] px-5 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
-          Medidas
+          Registrar avaliação
         </button>
       </div>
 
+      {/* Periodic Reassessment Reminder & 1 / 3 / 6 Months Selector */}
+      <section
+        className={`rounded-3xl border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+          reassessment.status === 'overdue'
+            ? 'bg-orange-50/80 border-[#D94618]/40'
+            : reassessment.status === 'due_soon'
+              ? 'bg-amber-50/70 border-amber-300'
+              : 'bg-white border-zinc-200/90'
+        }`}
+      >
+        <div className="flex items-start gap-3.5">
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              reassessment.status === 'overdue' || reassessment.status === 'due_soon'
+                ? 'bg-[#D94618] text-white'
+                : 'bg-[#111317] text-white'
+            }`}
+          >
+            <BellRing className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#111317]">
+              {reassessment.status === 'no_data'
+                ? `Avaliação periódica (${intervalMonths} ${intervalMonths === 1 ? 'mês' : 'meses'})`
+                : reassessment.status === 'overdue'
+                  ? `Hora da sua reavaliação de ${intervalMonths} ${intervalMonths === 1 ? 'mês' : 'meses'}!`
+                  : reassessment.status === 'due_soon'
+                    ? `Sua reavaliação vence em ${reassessment.daysUntilNext} ${reassessment.daysUntilNext === 1 ? 'dia' : 'dias'}`
+                    : `Próxima avaliação física em ${formatDateKeyBr(reassessment.nextDateKey || '')}`}
+            </h2>
+            <p className="text-xs text-zinc-600 mt-0.5 leading-relaxed">
+              {reassessment.status === 'no_data'
+                ? 'Registre sua primeira medição antropométrica para ativar o lembrete automático de evolução.'
+                : reassessment.status === 'overdue'
+                  ? `Última medição em ${formatDateKeyBr(reassessment.lastDateKey || '')}. Atualize suas medidas para comparar a evolução.`
+                  : `Última avaliação em ${formatDateKeyBr(reassessment.lastDateKey || '')} · Faltam ${reassessment.daysUntilNext} dias para o próximo ciclo.`}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 p-1 bg-zinc-100 rounded-xl" role="group" aria-label="Intervalo de aviso de avaliação">
+            {([1, 3, 6] as ReassessmentMonths[]).map((months) => (
+              <button
+                key={months}
+                type="button"
+                disabled={updatingInterval}
+                onClick={() => handleSelectInterval(months)}
+                className={`min-h-[38px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  intervalMonths === months
+                    ? 'bg-[#111317] text-white shadow-xs'
+                    : 'text-zinc-600 hover:text-[#111317]'
+                }`}
+              >
+                {months} {months === 1 ? 'mês' : 'meses'}
+              </button>
+            ))}
+          </div>
+          {(reassessment.status === 'overdue' || reassessment.status === 'due_soon' || reassessment.status === 'no_data') && (
+            <button
+              type="button"
+              onClick={openNewMetric}
+              className="min-h-[40px] px-3.5 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-xs font-medium cursor-pointer whitespace-nowrap"
+            >
+              Medir agora
+            </button>
+          )}
+        </div>
+      </section>
+
       {/* Physical Summary Strip */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
         <div className="bg-white rounded-2xl border border-zinc-200/90 p-4">
           <p className="text-xs text-zinc-500">Peso atual</p>
           <p className="font-display text-2xl font-bold text-[#111317] tabular-nums mt-1">
@@ -194,7 +373,9 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
             {latestMetric ? `${latestMetric.bodyFatPct}%` : '—'}
           </p>
           <p className="text-xs text-zinc-500 mt-0.5 tabular-nums">
-            {fatDelta !== null ? `${fatDelta > 0 ? '+' : ''}${fatDelta}% no período` : 'Cintura: ' + (latestMetric ? `${latestMetric.waistCm} cm` : '—')}
+            {fatDelta !== null
+              ? `${fatDelta > 0 ? '+' : ''}${fatDelta}% no período`
+              : 'Cintura: ' + (latestMetric ? `${latestMetric.waistCm} cm` : '—')}
           </p>
         </div>
 
@@ -204,18 +385,63 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
             {stats.totalDaysTrained}
           </p>
           <p className="text-xs text-zinc-500 mt-0.5 tabular-nums">
-            {Math.round(stats.totalMinutes / 60)}h {stats.totalMinutes % 60}min acumulados
+            {Math.floor(stats.totalMinutes / 60)}h {stats.totalMinutes % 60}min acumulados
           </p>
         </div>
       </div>
 
-      {/* Main Layout: Charts + 28-Day Attendance (Mobile Stack) */}
-      <div className="space-y-4">
-        {/* Interactive Evolution Chart */}
-        <section className="bg-white rounded-3xl border border-zinc-200/90 p-4">
-          <div className="space-y-3 mb-4">
+      {/* Anthropometric Body Parts Grid */}
+      <section className="bg-white rounded-3xl border border-zinc-200/90 p-4 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div className="flex items-center gap-2.5">
+            <Ruler className="w-4 h-4 text-[#D94618]" />
             <div>
-              <h2 className="font-display text-base font-semibold text-[#111317]">
+              <h2 className="font-display text-base sm:text-lg font-semibold text-[#111317]">
+                Dados antropométricos e medidas corporais
+              </h2>
+              <p className="text-xs text-zinc-500">
+                {latestMetric
+                  ? `Última avaliação em ${formatDateKeyBr(latestMetric.dateKey)}`
+                  : 'Registre suas medidas corporais para acompanhar cada parte do corpo.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={openNewMetric}
+            className="text-xs font-medium text-[#D94618] hover:underline self-start sm:self-center cursor-pointer whitespace-nowrap"
+          >
+            Atualizar medidas
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          {anthropometricCards.map((item) => (
+            <div
+              key={item.label}
+              className="rounded-2xl bg-zinc-50 border border-zinc-200/70 p-3.5"
+            >
+              <p className="text-[11px] text-zinc-500">{item.label}</p>
+              <p className="font-mono text-base sm:text-lg font-bold text-[#111317] tabular-nums mt-0.5">
+                {item.value}
+              </p>
+              <p className="text-[11px] text-zinc-500 tabular-nums mt-0.5">
+                {item.delta !== null
+                  ? `${item.delta > 0 ? '+' : ''}${item.delta} ${item.unit}`
+                  : 'Referência'}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Main Layout: Charts + Current Week Calendar */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Interactive Evolution Chart */}
+        <section className="lg:col-span-8 bg-white rounded-3xl border border-zinc-200/90 p-4 sm:p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 className="font-display text-base sm:text-lg font-semibold text-[#111317]">
                 Gráfico de evolução física
               </h2>
               <p className="text-xs text-zinc-500 mt-0.5">
@@ -223,12 +449,13 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
               </p>
             </div>
 
-            <div className="grid grid-cols-4 gap-1 p-1 bg-zinc-100 rounded-xl">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-zinc-100 rounded-xl">
               {(
                 [
                   { key: 'weightKg', label: 'Peso' },
                   { key: 'muscleMassKg', label: 'Massa' },
                   { key: 'bodyFatPct', label: '% Gord.' },
+                  { key: 'waistCm', label: 'Cintura' },
                   { key: 'volume', label: 'Volume' },
                 ] as { key: ChartKey; label: string }[]
               ).map((item) => (
@@ -236,7 +463,7 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
                   key={item.key}
                   type="button"
                   onClick={() => setActiveChart(item.key)}
-                  className={`min-h-[36px] px-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[36px] px-2.5 sm:px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     activeChart === item.key
                       ? 'bg-white text-[#111317] shadow-xs'
                       : 'text-zinc-600 hover:text-[#111317]'
@@ -287,14 +514,15 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
               <Scale className="w-7 h-7 text-zinc-300 mb-2" />
               <p className="text-sm font-medium text-zinc-700">Nenhuma avaliação física registrada</p>
               <p className="text-xs text-zinc-500 mt-1 mb-4 max-w-sm">
-                Registre seu peso, percentual de gordura e massa muscular para gerar automaticamente os gráficos de evolução.
+                Registre seu peso, altura, gordura, massa muscular e circunferências para gerar os
+                gráficos de evolução.
               </p>
               <button
                 type="button"
                 onClick={openNewMetric}
                 className="min-h-[42px] px-4 rounded-xl bg-[#111317] text-white text-xs font-medium cursor-pointer"
               >
-                Registrar primeira medida
+                Registrar primeira avaliação
               </button>
             </div>
           ) : (
@@ -343,25 +571,26 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
           )}
         </section>
 
-        {/* 28-Day Trained Days Calendar */}
-        <section className="bg-white rounded-3xl border border-zinc-200/90 p-4 flex flex-col justify-between">
+        {/* Current Week Attendance Calendar ONLY (Seg–Dom) */}
+        <section className="lg:col-span-4 bg-white rounded-3xl border border-zinc-200/90 p-4 sm:p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-1">
-              <h2 className="font-display text-lg font-semibold text-[#111317]">
-                Calendário (28 dias)
+              <h2 className="font-display text-base sm:text-lg font-semibold text-[#111317]">
+                Calendário da semana
               </h2>
               <Calendar className="w-4 h-4 text-zinc-400" />
             </div>
             <p className="text-xs text-zinc-500 mb-4 tabular-nums">
-              {stats.last28Days.filter((d) => d.trained).length} dias treinados nas últimas 4 semanas
+              Semana atual ({stats.currentWeekRangeLabel}) · {stats.weekDaysTrained}/
+              {stats.weeklyGoalDays} dias da meta
             </p>
 
-            <div className="grid grid-cols-7 gap-2">
-              {stats.last28Days.map((day) => (
+            <div className="grid grid-cols-7 gap-1.5">
+              {stats.currentWeekDays.map((day) => (
                 <div
                   key={day.dateKey}
-                  title={`${formatDateKeyBr(day.dateKey)}${day.trained ? ' — Treinado' : ''}`}
-                  className={`aspect-square rounded-xl flex flex-col items-center justify-center text-xs font-mono tabular-nums ${
+                  title={`${day.weekdayLabel} (${formatDateKeyBr(day.dateKey)})${day.trained ? ' — Treinado' : ''}`}
+                  className={`rounded-xl py-3 flex flex-col items-center justify-center text-xs font-mono tabular-nums ${
                     day.trained
                       ? 'bg-[#0D9488] text-white font-semibold'
                       : day.isToday
@@ -369,15 +598,40 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
                         : 'bg-zinc-100 text-zinc-500'
                   }`}
                 >
-                  <span className="text-[9px] opacity-75 leading-none">{day.weekdayShort}</span>
-                  <span className="mt-0.5 leading-none">{day.dayNum}</span>
+                  <span className="text-[10px] opacity-80 leading-none">{day.weekdayShort}</span>
+                  <span className="mt-1.5 leading-none">{day.dayNum}</span>
+                  <span className="mt-1.5 h-3.5 flex items-center justify-center text-[10px]">
+                    {day.trained ? day.workoutCode || <Check className="w-3 h-3" /> : '·'}
+                  </span>
                 </div>
               ))}
+            </div>
+
+            <div className="mt-5 p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200/70 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-zinc-600">Frequência semanal</span>
+                <span className="font-mono font-semibold text-[#111317] tabular-nums">
+                  {stats.weeklyCompletionPct}%
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-zinc-200 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#0D9488] transition-all duration-300"
+                  style={{ width: `${stats.weeklyCompletionPct}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-zinc-500">
+                {stats.weekDaysTrained >= stats.weeklyGoalDays
+                  ? 'Meta semanal atingida! Excelente constância.'
+                  : `Faltam ${Math.max(0, stats.weeklyGoalDays - stats.weekDaysTrained)} ${
+                      stats.weeklyGoalDays - stats.weekDaysTrained === 1 ? 'treino' : 'treinos'
+                    } para bater sua meta desta semana.`}
+              </p>
             </div>
           </div>
 
           <div className="mt-5 pt-4 border-t border-zinc-100 flex items-center justify-between text-xs text-zinc-500">
-            <span>Meta semanal: {stats.weeklyGoalDays} dias</span>
+            <span>Meta: {stats.weeklyGoalDays} dias/sem</span>
             <span className="font-mono font-semibold text-[#111317] tabular-nums">
               Sequência: {stats.currentStreakDays}d
             </span>
@@ -387,10 +641,10 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
 
       {/* Body Metrics History Table */}
       {metrics.length > 0 && (
-        <section className="bg-white rounded-3xl border border-zinc-200/90 p-4">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-display text-base font-semibold text-[#111317]">
-              Avaliações físicas
+        <section className="bg-white rounded-3xl border border-zinc-200/90 p-4 sm:p-6">
+          <div className="flex items-center justify-between mb-3 sm:mb-4">
+            <h2 className="font-display text-base sm:text-lg font-semibold text-[#111317]">
+              Histórico de avaliações antropométricas
             </h2>
             <span className="text-xs text-zinc-500 tabular-nums">{metrics.length} registros</span>
           </div>
@@ -398,14 +652,24 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
             {metrics.map((m) => (
               <div
                 key={m.id}
-                className="py-3 flex items-start justify-between gap-2"
+                className="py-3.5 flex items-start justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-[#111317] tabular-nums">
                     {formatDateKeyBr(m.dateKey)}
                   </p>
+                  <p className="text-xs text-zinc-600 tabular-nums mt-0.5 leading-relaxed">
+                    Peso {m.weightKg} kg
+                    {m.heightCm ? ` · Altura ${m.heightCm} cm` : ''}
+                    {` · Massa ${m.muscleMassKg} kg · Gordura ${m.bodyFatPct}%`}
+                  </p>
                   <p className="text-xs text-zinc-500 tabular-nums mt-0.5 leading-relaxed">
-                    Peso {m.weightKg} kg · Massa {m.muscleMassKg} kg · Gordura {m.bodyFatPct}% · Cintura {m.waistCm} cm
+                    Cintura {m.waistCm} cm
+                    {m.chestCm ? ` · Peito ${m.chestCm} cm` : ''}
+                    {m.hipCm ? ` · Quadril ${m.hipCm} cm` : ''}
+                    {m.armCm ? ` · Braço ${m.armCm} cm` : ''}
+                    {m.thighCm ? ` · Coxa ${m.thighCm} cm` : ''}
+                    {m.calfCm ? ` · Panturrilha ${m.calfCm} cm` : ''}
                   </p>
                   {m.notes && <p className="text-xs text-zinc-600 mt-1">{m.notes}</p>}
                 </div>
@@ -424,14 +688,14 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
       )}
 
       {/* Workout & Exercise History */}
-      <section className="bg-white rounded-3xl border border-zinc-200/90 p-4">
-        <div className="flex items-center justify-between gap-2 mb-3">
+      <section className="bg-white rounded-3xl border border-zinc-200/90 p-4 sm:p-6">
+        <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#111317]">
-              Histórico de exercícios
+            <h2 className="font-display text-base sm:text-lg font-semibold text-[#111317]">
+              Histórico de exercícios e treinos
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Contabiliza automaticamente seus dias treinados.
+              Contabiliza automaticamente seus dias treinados e atualiza o rodízio diário.
             </p>
           </div>
           <span className="text-xs font-mono text-zinc-500 tabular-nums shrink-0">{logs.length} sessões</span>
@@ -510,21 +774,26 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
         )}
       </section>
 
-      {/* Register Body Metric Bottom Sheet */}
+      {/* Register Anthropometric Assessment Sheet / Modal */}
       {showMetricModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end justify-center"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setShowMetricModal(false)}
         >
           <div
-            className="w-full max-w-[430px] max-h-[90vh] overflow-y-auto bg-white rounded-t-3xl p-5 pb-safe"
+            className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4" />
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="font-display text-xl font-semibold text-[#111317]">
-                Nova avaliação física
-              </h3>
+            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="font-display text-lg sm:text-xl font-semibold text-[#111317]">
+                  Nova avaliação antropométrica
+                </h3>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Composição corporal + medidas das partes do corpo.
+                </p>
+              </div>
               <button
                 type="button"
                 aria-label="Fechar"
@@ -537,7 +806,7 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
 
             <form onSubmit={handleSaveMetric} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1.5">Data da medição</label>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">Data da avaliação</label>
                 <input
                   type="date"
                   required
@@ -558,6 +827,19 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
                     step={0.1}
                     value={mWeight}
                     onChange={(e) => setMWeight(Number(e.target.value) || 70)}
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">Altura (cm)</label>
+                  <input
+                    type="number"
+                    required
+                    min={100}
+                    max={250}
+                    step={0.5}
+                    value={mHeight}
+                    onChange={(e) => setMHeight(Number(e.target.value) || 175)}
                     className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
                   />
                 </div>
@@ -587,18 +869,91 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
                     className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">Cintura (cm)</label>
-                  <input
-                    type="number"
-                    required
-                    min={40}
-                    max={200}
-                    step={0.5}
-                    value={mWaist}
-                    onChange={(e) => setMWaist(Number(e.target.value) || 82)}
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
-                  />
+              </div>
+
+              <div className="pt-2 border-t border-zinc-100">
+                <p className="text-xs font-semibold text-[#111317] mb-3">
+                  Circunferências corporais (cm)
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-700 mb-1">Peito / Tórax</label>
+                    <input
+                      type="number"
+                      required
+                      min={40}
+                      max={200}
+                      step={0.5}
+                      value={mChest}
+                      onChange={(e) => setMChest(Number(e.target.value) || 96)}
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-700 mb-1">Cintura</label>
+                    <input
+                      type="number"
+                      required
+                      min={40}
+                      max={200}
+                      step={0.5}
+                      value={mWaist}
+                      onChange={(e) => setMWaist(Number(e.target.value) || 82)}
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-700 mb-1">Quadril</label>
+                    <input
+                      type="number"
+                      required
+                      min={40}
+                      max={200}
+                      step={0.5}
+                      value={mHip}
+                      onChange={(e) => setMHip(Number(e.target.value) || 98)}
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-700 mb-1">Braço</label>
+                    <input
+                      type="number"
+                      required
+                      min={15}
+                      max={80}
+                      step={0.5}
+                      value={mArm}
+                      onChange={(e) => setMArm(Number(e.target.value) || 34)}
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-700 mb-1">Coxa</label>
+                    <input
+                      type="number"
+                      required
+                      min={25}
+                      max={120}
+                      step={0.5}
+                      value={mThigh}
+                      onChange={(e) => setMThigh(Number(e.target.value) || 56)}
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-700 mb-1">Panturrilha</label>
+                    <input
+                      type="number"
+                      required
+                      min={15}
+                      max={80}
+                      step={0.5}
+                      value={mCalf}
+                      onChange={(e) => setMCalf(Number(e.target.value) || 37)}
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-zinc-200 text-sm font-mono tabular-nums"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -609,7 +964,7 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
                   maxLength={200}
                   value={mNotes}
                   onChange={(e) => setMNotes(e.target.value)}
-                  placeholder="Ex.: Bioimpedância pós-revisão de dieta"
+                  placeholder="Ex.: Avaliação trimestral em jejum"
                   className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm"
                 />
               </div>
@@ -619,7 +974,7 @@ export function ProgressTab({ uid, logs, metrics, stats }: ProgressTabProps) {
                 disabled={savingMetric}
                 className="w-full min-h-[48px] rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
               >
-                {savingMetric ? 'Salvando avaliação...' : 'Salvar no gráfico de evolução'}
+                {savingMetric ? 'Salvando avaliação...' : 'Salvar avaliação antropométrica'}
               </button>
             </form>
           </div>

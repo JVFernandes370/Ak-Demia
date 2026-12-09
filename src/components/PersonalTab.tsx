@@ -1,43 +1,53 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   BookOpen,
+  Bot,
+  Check,
+  CheckCircle2,
   ChevronRight,
   ClipboardList,
   Dumbbell,
   Edit3,
+  Loader2,
   Plus,
-  Sparkles,
+  ShieldAlert,
   Trash2,
   X,
 } from 'lucide-react';
+import { auth } from '../lib/firebase';
 import {
   DIFFICULTY_LABELS,
+  type BodyMetric,
   type DifficultyLevel,
+  type GeneratedProgramResult,
   type UserProfile,
   type WorkoutCoverKey,
   type WorkoutExercise,
   type WorkoutPlan,
 } from '../types/gym';
-import { APP_IMAGES, EXERCISE_LIBRARY, type ExerciseTemplate } from '../data/starterProgram';
+import { EXERCISE_LIBRARY, type ExerciseTemplate } from '../data/starterProgram';
 import {
   createWorkoutPlan,
   deleteWorkoutExercise,
   deleteWorkoutPlan,
   fetchWorkoutExercises,
+  saveGeneratedWorkoutProgram,
   saveWorkoutExercise,
   updateWorkoutPlan,
 } from '../lib/gymService';
-import { ResilientImage } from './ResilientImage';
 
 interface PersonalTabProps {
   uid: string;
   profile: UserProfile;
+  latestMetric: BodyMetric | null;
   workouts: WorkoutPlan[];
   initialWorkoutId?: string | null;
   seeding: boolean;
   onSeedStarter: () => Promise<void>;
   onClearInitialWorkout: () => void;
+  onProgramApplied: (msg: string) => void;
 }
 
 const COVER_OPTIONS: { key: WorkoutCoverKey; label: string }[] = [
@@ -47,34 +57,82 @@ const COVER_OPTIONS: { key: WorkoutCoverKey; label: string }[] = [
   { key: 'hero', label: 'Estúdio Geral' },
 ];
 
+const AI_GOALS = [
+  { id: 'hipertrofia', label: 'Hipertrofia' },
+  { id: 'emagrecimento', label: 'Emagrecimento' },
+  { id: 'forca', label: 'Ganho de força' },
+  { id: 'definicao', label: 'Definição' },
+  { id: 'resistencia', label: 'Resistência' },
+  { id: 'condicionamento', label: 'Condicionamento' },
+] as const;
+
+const AI_LEVELS: { id: DifficultyLevel; label: string }[] = [
+  { id: 'iniciante', label: 'Iniciante' },
+  { id: 'intermediario', label: 'Intermediário' },
+  { id: 'avancado', label: 'Avançado' },
+];
+
+const AI_DAYS = [2, 3, 4, 5, 6] as const;
+const AI_DURATIONS = [30, 45, 60, 75] as const;
+
+const AI_ENVIRONMENTS = [
+  { id: 'academia_completa', label: 'Academia completa' },
+  { id: 'academia_basica', label: 'Condomínio / Básica' },
+  { id: 'halteres_casa', label: 'Halteres em casa' },
+  { id: 'peso_corporal', label: 'Peso corporal' },
+] as const;
+
+const AI_FOCUS_AREAS = [
+  { id: 'corpo_inteiro', label: 'Corpo inteiro' },
+  { id: 'peito_bracos', label: 'Peito e braços' },
+  { id: 'costas_postura', label: 'Costas e postura' },
+  { id: 'pernas_gluteos', label: 'Pernas e glúteos' },
+  { id: 'core_abdomen', label: 'Core / Abdômen' },
+] as const;
+
 export function PersonalTab({
   uid,
   profile,
+  latestMetric,
   workouts,
   initialWorkoutId,
   seeding,
   onSeedStarter,
   onClearInitialWorkout,
+  onProgramApplied,
 }: PersonalTabProps) {
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<string | null>(initialWorkoutId || null);
   const [exercises, setExercises] = useState<WorkoutExercise[]>([]);
   const [loadingExercises, setLoadingExercises] = useState(false);
 
-  // Workout modal state
+  // AI Questionnaire state (buttons & selectors only, plus conditional comorbidities textarea)
+  const [aiGoal, setAiGoal] = useState<string>(profile.goal || 'hipertrofia');
+  const [aiLevel, setAiLevel] = useState<DifficultyLevel>('intermediario');
+  const [aiDays, setAiDays] = useState<number>(Math.min(6, Math.max(2, profile.weeklyGoalDays || 4)));
+  const [aiDuration, setAiDuration] = useState<number>(45);
+  const [aiEnvironment, setAiEnvironment] = useState<string>('academia_completa');
+  const [aiFocusAreas, setAiFocusAreas] = useState<string[]>(['corpo_inteiro']);
+  const [hasComorbidities, setHasComorbidities] = useState<boolean>(false);
+  const [comorbiditiesText, setComorbiditiesText] = useState<string>('');
+  const [generatingAi, setGeneratingAi] = useState<boolean>(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [generatedPlan, setGeneratedPlan] = useState<GeneratedProgramResult | null>(null);
+  const [applyingPlan, setApplyingPlan] = useState<boolean>(false);
+
+  // Manual workout modal state
   const [showWorkoutForm, setShowWorkoutForm] = useState(false);
   const [editingWorkout, setEditingWorkout] = useState<WorkoutPlan | null>(null);
   const [wCode, setWCode] = useState('A');
   const [wTitle, setWTitle] = useState('');
   const [wFocus, setWFocus] = useState('');
   const [wSchedule, setWSchedule] = useState('');
-  const [wTrainer, setWTrainer] = useState(profile.trainerName || 'Personal Ana Costa');
   const [wNotes, setWNotes] = useState('');
   const [wCover, setWCover] = useState<WorkoutCoverKey>('upper');
   const [wMinutes, setWMinutes] = useState(50);
   const [wDifficulty, setWDifficulty] = useState<DifficultyLevel>('intermediario');
   const [savingWorkout, setSavingWorkout] = useState(false);
 
-  // Exercise modal state
+  // Manual exercise modal state
   const [showExerciseForm, setShowExerciseForm] = useState(false);
   const [showLibraryPicker, setShowLibraryPicker] = useState(false);
   const [editingExercise, setEditingExercise] = useState<WorkoutExercise | null>(null);
@@ -115,14 +173,104 @@ export function PersonalTab({
     }
   }, [uid, selectedWorkoutId]);
 
+  const toggleFocusArea = (areaId: string) => {
+    setAiFocusAreas((prev) => {
+      if (areaId === 'corpo_inteiro') {
+        return ['corpo_inteiro'];
+      }
+      const withoutWhole = prev.filter((id) => id !== 'corpo_inteiro');
+      if (withoutWhole.includes(areaId)) {
+        const next = withoutWhole.filter((id) => id !== areaId);
+        return next.length > 0 ? next : ['corpo_inteiro'];
+      }
+      return [...withoutWhole, areaId];
+    });
+  };
+
+  const handleGenerateWithAi = async () => {
+    setAiError(null);
+    if (hasComorbidities && comorbiditiesText.trim().length < 3) {
+      setAiError('Descreva brevemente suas dores, lesões ou comorbidades para a IA adaptar seu treino com segurança.');
+      return;
+    }
+
+    setGeneratingAi(true);
+    try {
+      const idToken = await auth.currentUser?.getIdToken();
+      if (!idToken) {
+        setAiError('Sessão expirada. Faça login novamente para gerar seu treino.');
+        return;
+      }
+
+      const response = await fetch('/api/ai/generate-workout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          goal: aiGoal,
+          level: aiLevel,
+          daysPerWeek: aiDays,
+          durationMinutes: aiDuration,
+          environment: aiEnvironment,
+          focusAreas: aiFocusAreas,
+          hasComorbidities,
+          comorbiditiesText: hasComorbidities ? comorbiditiesText.trim() : '',
+          age: profile.age,
+          heightCm: latestMetric?.heightCm || profile.heightCm,
+          weightKg: latestMetric?.weightKg,
+        }),
+      });
+
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        setAiError(
+          'O servidor do Personal IA não está disponível nesta hospedagem estática. Abra o aplicativo pelo link do servidor ativo para gerar treinos com IA.',
+        );
+        return;
+      }
+
+      const data = (await response.json()) as GeneratedProgramResult & { error?: string };
+      if (!response.ok) {
+        setAiError(data.error || 'Não foi possível gerar o treino agora. Tente novamente.');
+        return;
+      }
+
+      setGeneratedPlan(data);
+    } catch {
+      setAiError('Falha de conexão com o Personal IA. Verifique sua internet e tente novamente.');
+    } finally {
+      setGeneratingAi(false);
+    }
+  };
+
+  const handleApplyGeneratedPlan = async (replaceExisting: boolean) => {
+    if (!generatedPlan || applyingPlan) return;
+    setApplyingPlan(true);
+    try {
+      await saveGeneratedWorkoutProgram(uid, generatedPlan.workouts, {
+        replaceExisting,
+        existingWorkouts: workouts,
+      });
+      setGeneratedPlan(null);
+      onProgramApplied(
+        replaceExisting
+          ? 'Novo plano de treino da IA aplicado ao seu rodízio!'
+          : 'Fichas geradas pela IA adicionadas à sua lista!',
+      );
+    } finally {
+      setApplyingPlan(false);
+    }
+  };
+
   const openCreateWorkout = () => {
     const nextLetter = String.fromCharCode(65 + Math.min(workouts.length, 25));
     setEditingWorkout(null);
     setWCode(nextLetter);
     setWTitle('');
     setWFocus('');
-    setWSchedule('Segunda e Quinta');
-    setWTrainer(profile.trainerName || 'Personal Ana Costa');
+    setWSchedule(`Rodízio ${nextLetter}`);
     setWNotes('');
     setWCover('upper');
     setWMinutes(50);
@@ -136,7 +284,6 @@ export function PersonalTab({
     setWTitle(w.title);
     setWFocus(w.focus);
     setWSchedule(w.daySchedule);
-    setWTrainer(w.trainerName);
     setWNotes(w.notes);
     setWCover(w.coverKey);
     setWMinutes(w.estimatedMinutes);
@@ -154,7 +301,7 @@ export function PersonalTab({
           code: wCode,
           focus: wFocus,
           daySchedule: wSchedule,
-          trainerName: wTrainer,
+          trainerName: editingWorkout.trainerName || 'Personal IA · ForjaFit',
           notes: wNotes,
           coverKey: wCover,
           estimatedMinutes: wMinutes,
@@ -168,7 +315,7 @@ export function PersonalTab({
           code: wCode,
           focus: wFocus,
           daySchedule: wSchedule,
-          trainerName: wTrainer,
+          trainerName: 'Personal IA · ForjaFit',
           notes: wNotes,
           coverKey: wCover,
           estimatedMinutes: wMinutes,
@@ -256,7 +403,7 @@ export function PersonalTab({
   // --- Detail View: Managing Exercises Inside a Selected Workout ---
   if (selectedWorkout) {
     return (
-      <div className="space-y-6">
+      <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
@@ -264,14 +411,14 @@ export function PersonalTab({
             className="min-h-[44px] px-3 -ml-2 rounded-xl text-sm font-medium text-zinc-700 hover:bg-zinc-200/70 inline-flex items-center gap-2 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            Todas as fichas
+            Voltar ao Personal IA
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => openEditWorkout(selectedWorkout)}
-              className="min-h-[44px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-xs font-medium text-[#111317] inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[42px] px-3.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-xs font-medium text-[#111317] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Edit3 className="w-4 h-4" />
               Editar ficha
@@ -279,7 +426,7 @@ export function PersonalTab({
             <button
               type="button"
               onClick={() => setShowLibraryPicker(true)}
-              className="min-h-[44px] px-4 rounded-xl bg-[#111317] hover:bg-[#1B1F26] text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[42px] px-3.5 rounded-xl bg-[#111317] hover:bg-[#1B1F26] text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
             >
               <BookOpen className="w-4 h-4" />
               Biblioteca
@@ -287,7 +434,7 @@ export function PersonalTab({
             <button
               type="button"
               onClick={() => openCreateExercise()}
-              className="min-h-[44px] px-4 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[42px] px-3.5 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Novo exercício
@@ -295,19 +442,19 @@ export function PersonalTab({
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl border border-zinc-200/90 p-5">
+        <div className="bg-white rounded-3xl border border-zinc-200/90 p-5 sm:p-6">
           <p className="text-xs font-mono text-[#D94618]">
             Treino {selectedWorkout.code} · {selectedWorkout.daySchedule} ·{' '}
             {DIFFICULTY_LABELS[selectedWorkout.difficulty]}
           </p>
-          <h1 className="font-display text-xl font-semibold text-[#111317] mt-1">
+          <h1 className="font-display text-xl sm:text-2xl font-semibold text-[#111317] mt-1">
             {selectedWorkout.title}
           </h1>
           <p className="text-xs text-zinc-600 mt-1">
-            {selectedWorkout.focus} · Responsável: {selectedWorkout.trainerName}
+            {selectedWorkout.focus} · {selectedWorkout.estimatedMinutes} min
           </p>
           {selectedWorkout.notes && (
-            <p className="text-xs text-zinc-500 mt-3 pt-3 border-t border-zinc-100 leading-relaxed">
+            <p className="text-xs text-zinc-600 mt-3 pt-3 border-t border-zinc-100 leading-relaxed">
               {selectedWorkout.notes}
             </p>
           )}
@@ -326,8 +473,7 @@ export function PersonalTab({
               Monte os exercícios desta ficha
             </h2>
             <p className="text-sm text-zinc-500 max-w-md mx-auto mt-1 mb-6">
-              Adicione cada exercício com instruções detalhadas de como fazer, número de séries,
-              repetições e carga ideal em kg.
+              Adicione exercícios com instruções passo a passo, séries, repetições e peso ideal em kg.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <button
@@ -336,7 +482,7 @@ export function PersonalTab({
                 className="w-full sm:w-auto min-h-[46px] px-5 rounded-xl bg-[#D94618] text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                Criar exercício personalizado
+                Criar exercício
               </button>
               <button
                 type="button"
@@ -344,7 +490,7 @@ export function PersonalTab({
                 className="w-full sm:w-auto min-h-[46px] px-5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#111317] text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <BookOpen className="w-4 h-4" />
-                Escolher da biblioteca pronta
+                Escolher da biblioteca
               </button>
             </div>
           </div>
@@ -404,21 +550,21 @@ export function PersonalTab({
           </div>
         )}
 
-        {/* Exercise Library Picker Bottom Sheet */}
+        {/* Exercise Library Picker Sheet / Modal */}
         {showLibraryPicker && (
           <div
-            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end justify-center"
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
             onClick={() => setShowLibraryPicker(false)}
           >
             <div
-              className="w-full max-w-[430px] bg-white rounded-t-3xl p-5 max-h-[85vh] flex flex-col pb-safe"
+              className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[85vh] flex flex-col pb-safe"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4" />
+              <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="font-display text-lg font-semibold text-[#111317]">
-                    Biblioteca do Personal
+                    Biblioteca de exercícios
                   </h3>
                   <p className="text-xs text-zinc-500">
                     Toque para preencher instruções, reps e peso ideal.
@@ -456,20 +602,20 @@ export function PersonalTab({
           </div>
         )}
 
-        {/* Create / Edit Exercise Bottom Sheet */}
+        {/* Create / Edit Exercise Sheet / Modal */}
         {showExerciseForm && (
           <div
-            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end justify-center"
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
             onClick={() => setShowExerciseForm(false)}
           >
             <div
-              className="w-full max-w-[430px] bg-white rounded-t-3xl p-5 max-h-[90vh] overflow-y-auto pb-safe"
+              className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto pb-safe"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4" />
+              <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-display text-lg font-semibold text-[#111317]">
-                  {editingExercise ? 'Editar exercício' : 'Prescrever exercício'}
+                  {editingExercise ? 'Editar exercício' : 'Adicionar exercício'}
                 </h3>
                 <button
                   type="button"
@@ -569,7 +715,7 @@ export function PersonalTab({
 
                 <div>
                   <label className="block text-xs font-medium text-zinc-700 mb-1.5">
-                    Informativo de como fazer (execução passo a passo)
+                    Como fazer (execução passo a passo)
                   </label>
                   <textarea
                     required
@@ -612,157 +758,489 @@ export function PersonalTab({
     );
   }
 
-  // --- Main Personal Trainer Overview (Mobile-Only) ---
+  // --- Main Personal IA Builder + Existing Workouts Overview ---
   return (
-    <div className="space-y-5">
-      {/* Personal Header */}
-      <div className="bg-white rounded-3xl border border-zinc-200/90 p-5 space-y-4">
-        <div className="flex items-center gap-3.5">
-          <ResilientImage
-            src={APP_IMAGES.trainerAvatar}
-            alt={profile.trainerName || 'Personal Trainer'}
-            fallbackTitle="Personal"
-            className="w-14 h-14 rounded-2xl object-cover shrink-0"
-          />
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-[#D94618] truncate">
-              Área do Personal · {profile.trainerCref || 'Prescrição'}
-            </p>
-            <h1 className="font-display text-xl font-semibold text-[#111317] truncate mt-0.5">
-              {profile.trainerName || 'Personal Ana Costa'}
-            </h1>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              Monte e ajuste treinos com instruções, reps e peso ideal.
-            </p>
-          </div>
+    <div className="space-y-6 lg:space-y-8">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-[#D94618]">Assistente Inteligente de Treinos</p>
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#111317] tracking-tight mt-0.5">
+            Personal IA
+          </h1>
+          <p className="text-xs sm:text-sm text-zinc-500 mt-1">
+            Toque nas opções abaixo para a IA montar suas fichas rotativas com segurança.
+          </p>
         </div>
-
-        <div className="flex flex-col gap-2.5">
-          <button
-            type="button"
-            onClick={openCreateWorkout}
-            className="w-full min-h-[46px] px-4 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Montar novo treino
-          </button>
-          {workouts.length === 0 && (
-            <button
-              type="button"
-              disabled={seeding}
-              onClick={onSeedStarter}
-              className="w-full min-h-[44px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#111317] text-xs font-medium inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-            >
-              <Sparkles className="w-4 h-4 text-[#D94618]" />
-              {seeding ? 'Carregando...' : 'Carregar ficha ABC padrão'}
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={openCreateWorkout}
+          className="min-h-[44px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#111317] text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          Ficha manual
+        </button>
       </div>
 
-      {/* Workouts Builder List */}
-      <section>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display text-base font-semibold text-[#111317]">
-            Fichas prescritas para {profile.displayName.split(' ')[0]}
-          </h2>
-          <span className="text-xs text-zinc-500 tabular-nums">
-            {workouts.length} {workouts.length === 1 ? 'treino' : 'treinos'}
-          </span>
-        </div>
-
-        {workouts.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-zinc-200 p-6 text-center">
-            <ClipboardList className="w-7 h-7 text-zinc-400 mx-auto mb-2.5" />
-            <p className="font-display text-base font-semibold text-[#111317]">
-              Nenhuma ficha montada ainda
-            </p>
-            <p className="text-xs text-zinc-500 mt-1 mb-4">
-              Crie uma nova ficha (Treino A, B, C) ou carregue o programa padrão acima.
-            </p>
-            <button
-              type="button"
-              onClick={openCreateWorkout}
-              className="w-full min-h-[46px] px-5 rounded-xl bg-[#111317] text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              Criar primeira ficha
-            </button>
+      {/* Main Responsive Split: Left AI Questionnaire, Right Preview / Active Workouts */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Button-Only AI Questionnaire */}
+        <section className="lg:col-span-7 bg-white rounded-3xl border border-zinc-200/90 p-5 sm:p-6 space-y-6">
+          <div className="flex items-center gap-3 pb-4 border-b border-zinc-100">
+            <div className="w-10 h-10 rounded-xl bg-[#111317] text-white flex items-center justify-center shrink-0">
+              <Bot className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base sm:text-lg font-semibold text-[#111317]">
+                Questionário rápido de prescrição
+              </h2>
+              <p className="text-xs text-zinc-500">
+                Apenas selecione nos botões — sem precisar digitar nada.
+              </p>
+            </div>
           </div>
-        ) : (
-          <div className="space-y-3.5">
-            {workouts.map((w) => (
-              <div
-                key={w.id}
-                className="bg-white rounded-2xl border border-zinc-200/90 p-4 flex flex-col justify-between gap-3.5"
+
+          {/* 1. Objetivo */}
+          <div>
+            <p className="text-xs font-semibold text-[#111317] mb-2.5">1. Qual seu objetivo principal?</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {AI_GOALS.map((g) => {
+                const active = aiGoal === g.id;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => setAiGoal(g.id)}
+                    className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#111317] text-white border-[#111317]'
+                        : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                    }`}
+                  >
+                    {g.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 2. Nível */}
+          <div>
+            <p className="text-xs font-semibold text-[#111317] mb-2.5">2. Seu nível na musculação</p>
+            <div className="grid grid-cols-3 gap-2">
+              {AI_LEVELS.map((lvl) => {
+                const active = aiLevel === lvl.id;
+                return (
+                  <button
+                    key={lvl.id}
+                    type="button"
+                    onClick={() => setAiLevel(lvl.id)}
+                    className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#111317] text-white border-[#111317]'
+                        : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                    }`}
+                  >
+                    {lvl.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 3. Dias por semana & 4. Duração */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div>
+              <p className="text-xs font-semibold text-[#111317] mb-2.5">3. Dias por semana</p>
+              <div className="grid grid-cols-5 gap-1.5">
+                {AI_DAYS.map((d) => {
+                  const active = aiDays === d;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setAiDays(d)}
+                      className={`min-h-[44px] rounded-xl font-mono text-xs font-semibold border transition-all cursor-pointer tabular-nums ${
+                        active
+                          ? 'bg-[#D94618] text-white border-[#D94618]'
+                          : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                      }`}
+                    >
+                      {d}x
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold text-[#111317] mb-2.5">4. Tempo por treino</p>
+              <div className="grid grid-cols-4 gap-1.5">
+                {AI_DURATIONS.map((mins) => {
+                  const active = aiDuration === mins;
+                  return (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => setAiDuration(mins)}
+                      className={`min-h-[44px] rounded-xl font-mono text-xs font-semibold border transition-all cursor-pointer tabular-nums ${
+                        active
+                          ? 'bg-[#D94618] text-white border-[#D94618]'
+                          : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                      }`}
+                    >
+                      {mins}m
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* 5. Equipamentos / Local */}
+          <div>
+            <p className="text-xs font-semibold text-[#111317] mb-2.5">5. Onde você vai treinar?</p>
+            <div className="grid grid-cols-2 gap-2">
+              {AI_ENVIRONMENTS.map((env) => {
+                const active = aiEnvironment === env.id;
+                return (
+                  <button
+                    key={env.id}
+                    type="button"
+                    onClick={() => setAiEnvironment(env.id)}
+                    className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#111317] text-white border-[#111317]'
+                        : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                    }`}
+                  >
+                    {env.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 6. Áreas de foco */}
+          <div>
+            <p className="text-xs font-semibold text-[#111317] mb-2.5">
+              6. Foco prioritário <span className="font-normal text-zinc-500">(pode marcar mais de um)</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {AI_FOCUS_AREAS.map((area) => {
+                const active = aiFocusAreas.includes(area.id);
+                return (
+                  <button
+                    key={area.id}
+                    type="button"
+                    onClick={() => toggleFocusArea(area.id)}
+                    className={`min-h-[42px] px-3.5 rounded-xl text-xs font-medium border inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#0D9488] text-white border-[#0D9488]'
+                        : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                    }`}
+                  >
+                    {active && <Check className="w-3.5 h-3.5" />}
+                    {area.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 7. Comorbidades / Dores / Limitações (Conditional text block ONLY when "Sim" is clicked) */}
+          <div className="pt-4 border-t border-zinc-100">
+            <div className="flex items-start gap-2 mb-2.5">
+              <ShieldAlert className="w-4 h-4 text-[#D94618] shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-semibold text-[#111317]">
+                  7. Possui comorbidades, dores ou problemas nas articulações?
+                </p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">
+                  Lesões, dores no joelho/ombro/lombar, hérnia, hipertensão, cirurgia recente, etc.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setHasComorbidities(false);
+                  setAiError(null);
+                }}
+                className={`min-h-[46px] px-4 rounded-xl text-xs sm:text-sm font-medium border transition-all cursor-pointer ${
+                  !hasComorbidities
+                    ? 'bg-[#111317] text-white border-[#111317]'
+                    : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                }`}
               >
+                Não possuo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHasComorbidities(true);
+                  setAiError(null);
+                }}
+                className={`min-h-[46px] px-4 rounded-xl text-xs sm:text-sm font-medium border transition-all cursor-pointer ${
+                  hasComorbidities
+                    ? 'bg-[#D94618] text-white border-[#D94618]'
+                    : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                }`}
+              >
+                Sim, possuo
+              </button>
+            </div>
+
+            {hasComorbidities && (
+              <div className="mt-3">
+                <label
+                  htmlFor="ai-comorbidities"
+                  className="block text-xs font-medium text-zinc-700 mb-1.5"
+                >
+                  Descreva suas limitações ou condições para a IA adaptar seu treino:
+                </label>
+                <textarea
+                  id="ai-comorbidities"
+                  rows={3}
+                  maxLength={500}
+                  value={comorbiditiesText}
+                  onChange={(e) => setComorbiditiesText(e.target.value)}
+                  placeholder="Ex.: Dor no joelho direito ao agachar fundo (condromalácia), protusão discal lombar ou hipertensão controlada..."
+                  className="w-full p-3.5 rounded-xl border border-[#D94618]/40 bg-orange-50/30 text-sm text-[#111317] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#D94618]/25 focus:border-[#D94618] leading-relaxed"
+                />
+                <p className="text-[11px] text-zinc-500 mt-1 text-right tabular-nums">
+                  {comorbiditiesText.length}/500
+                </p>
+              </div>
+            )}
+          </div>
+
+          {aiError && (
+            <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-700 flex items-start gap-2 leading-relaxed">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{aiError}</span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={generatingAi}
+            onClick={handleGenerateWithAi}
+            className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] active:scale-[0.99] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-65"
+          >
+            {generatingAi ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Analisando seu perfil e montando treinos...</span>
+              </>
+            ) : (
+              <>
+                <Bot className="w-4 h-4" />
+                <span>Gerar plano de treino com IA</span>
+              </>
+            )}
+          </button>
+        </section>
+
+        {/* Right Column: Generated AI Plan Preview + Active Workout List */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* AI Result Preview Card */}
+          {generatedPlan && (
+            <section className="bg-[#111317] text-white rounded-3xl p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-mono text-[#D94618]">
-                        Treino {w.code} · {w.daySchedule}
+                  <p className="text-xs font-medium text-[#0D9488] flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Plano gerado pelo Personal IA
+                  </p>
+                  <h3 className="font-display text-lg font-semibold text-white mt-1">
+                    {generatedPlan.workouts.length} fichas prontas para rodízio
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Descartar prévia"
+                  onClick={() => setGeneratedPlan(null)}
+                  className="min-w-[36px] min-h-[36px] rounded-xl bg-white/10 hover:bg-white/15 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <p className="text-xs text-zinc-200 leading-relaxed">{generatedPlan.summary}</p>
+
+              {generatedPlan.adaptationNotes && (
+                <div className="p-3.5 rounded-2xl bg-white/8 border border-white/10 text-xs text-zinc-200 leading-relaxed">
+                  <p className="font-semibold text-white mb-1">Cuidados e adaptações:</p>
+                  <p>{generatedPlan.adaptationNotes}</p>
+                </div>
+              )}
+
+              <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+                {generatedPlan.workouts.map((w) => (
+                  <div key={w.code + w.title} className="rounded-2xl bg-white/8 p-3.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-mono font-semibold text-[#D94618]">
+                        Treino {w.code} · {w.estimatedMinutes} min
                       </p>
-                      <h3 className="font-display text-base font-semibold text-[#111317] mt-0.5">
-                        {w.title}
-                      </h3>
+                      <span className="text-[11px] text-zinc-400 tabular-nums">
+                        {w.exercises.length} exercícios
+                      </span>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <p className="font-display text-sm font-semibold text-white">{w.title}</p>
+                    <ul className="text-[11px] text-zinc-300 space-y-1 pt-1">
+                      {w.exercises.map((ex, i) => (
+                        <li key={i} className="flex items-center justify-between gap-2">
+                          <span className="truncate">
+                            {i + 1}. {ex.name}
+                          </span>
+                          <span className="font-mono text-zinc-400 shrink-0 tabular-nums">
+                            {ex.sets}x{ex.reps} · {ex.idealWeightKg > 0 ? `${ex.idealWeightKg}kg` : 'Corp.'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-col gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={applyingPlan}
+                  onClick={() => handleApplyGeneratedPlan(workouts.length > 0)}
+                  className="w-full min-h-[46px] px-4 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
+                >
+                  {applyingPlan
+                    ? 'Salvando fichas...'
+                    : workouts.length > 0
+                      ? 'Substituir fichas atuais por este plano'
+                      : 'Salvar e ativar este plano'}
+                </button>
+                {workouts.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={applyingPlan}
+                    onClick={() => handleApplyGeneratedPlan(false)}
+                    className="w-full min-h-[42px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+                  >
+                    Adicionar sem apagar minhas fichas atuais
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Active Workouts Management */}
+          <section className="bg-white rounded-3xl border border-zinc-200/90 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-base font-semibold text-[#111317]">
+                  Suas fichas ativas
+                </h2>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Toque em Exercícios para ajustar cargas ou instruções.
+                </p>
+              </div>
+              <span className="text-xs font-mono text-zinc-500 tabular-nums">
+                {workouts.length} {workouts.length === 1 ? 'ficha' : 'fichas'}
+              </span>
+            </div>
+
+            {workouts.length === 0 ? (
+              <div className="py-6 text-center space-y-3">
+                <ClipboardList className="w-7 h-7 text-zinc-300 mx-auto" />
+                <p className="text-sm font-medium text-zinc-700">Nenhuma ficha salva ainda</p>
+                <p className="text-xs text-zinc-500">
+                  Responda o questionário ao lado para gerar com IA ou carregue a ficha ABC base.
+                </p>
+                <button
+                  type="button"
+                  disabled={seeding}
+                  onClick={onSeedStarter}
+                  className="w-full min-h-[44px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-[#111317] text-xs font-medium cursor-pointer disabled:opacity-60"
+                >
+                  {seeding ? 'Carregando...' : 'Carregar ficha ABC padrão'}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {workouts.map((w) => (
+                  <div
+                    key={w.id}
+                    className="rounded-2xl border border-zinc-200/90 p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-mono text-[#D94618]">
+                            Treino {w.code} · {w.daySchedule}
+                          </p>
+                          <h3 className="font-display text-base font-semibold text-[#111317] mt-0.5">
+                            {w.title}
+                          </h3>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            aria-label={`Editar ficha ${w.title}`}
+                            onClick={() => openEditWorkout(w)}
+                            className="min-w-[38px] min-h-[38px] rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center cursor-pointer"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Excluir ficha ${w.title}`}
+                            onClick={() => handleDeleteWorkout(w.id)}
+                            className="min-w-[38px] min-h-[38px] rounded-xl bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-xs text-zinc-500 mt-1">
+                        {w.focus} · {w.estimatedMinutes} min · {DIFFICULTY_LABELS[w.difficulty]}
+                      </p>
+                    </div>
+
+                    <div className="pt-3 border-t border-zinc-100 flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-zinc-700 tabular-nums">
+                        {w.exerciseCount} {w.exerciseCount === 1 ? 'exercício' : 'exercícios'}
+                      </span>
                       <button
                         type="button"
-                        aria-label={`Editar ficha ${w.title}`}
-                        onClick={() => openEditWorkout(w)}
-                        className="min-w-[40px] min-h-[40px] rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center cursor-pointer"
+                        onClick={() => setSelectedWorkoutId(w.id)}
+                        className="min-h-[40px] px-3.5 rounded-xl bg-[#111317] hover:bg-[#1B1F26] text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                       >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Excluir ficha ${w.title}`}
-                        onClick={() => handleDeleteWorkout(w.id)}
-                        className="min-w-[40px] min-h-[40px] rounded-xl bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
+                        Exercícios
+                        <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
-                  <p className="text-xs text-zinc-500 mt-1">
-                    {w.focus} · {w.estimatedMinutes} min · {DIFFICULTY_LABELS[w.difficulty]}
-                  </p>
-                </div>
-
-                <div className="pt-3 border-t border-zinc-100 flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-zinc-700 tabular-nums">
-                    {w.exerciseCount} {w.exerciseCount === 1 ? 'exercício' : 'exercícios'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedWorkoutId(w.id)}
-                    className="min-h-[42px] px-3.5 rounded-xl bg-[#111317] hover:bg-[#1B1F26] text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    Exercícios
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+            )}
+          </section>
+        </div>
+      </div>
 
-      {/* Create / Edit Workout Plan Bottom Sheet */}
+      {/* Create / Edit Manual Workout Plan Sheet / Modal */}
       {showWorkoutForm && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end justify-center"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setShowWorkoutForm(false)}
         >
           <div
-            className="w-full max-w-[430px] bg-white rounded-t-3xl p-5 max-h-[90vh] overflow-y-auto pb-safe"
+            className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4" />
+            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display text-lg font-semibold text-[#111317]">
-                {editingWorkout ? 'Editar ficha de treino' : 'Montar nova ficha'}
+                {editingWorkout ? 'Editar ficha de treino' : 'Criar ficha manual'}
               </h3>
               <button
                 type="button"
@@ -821,7 +1299,7 @@ export function PersonalTab({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-zinc-700 mb-1.5">
-                    Dias recomendados
+                    Etiqueta de rodízio
                   </label>
                   <input
                     type="text"
@@ -830,7 +1308,7 @@ export function PersonalTab({
                     maxLength={60}
                     value={wSchedule}
                     onChange={(e) => setWSchedule(e.target.value)}
-                    placeholder="Ex.: Segunda e Quinta"
+                    placeholder="Ex.: Rodízio A"
                     className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm"
                   />
                 </div>
@@ -879,22 +1357,7 @@ export function PersonalTab({
 
               <div>
                 <label className="block text-xs font-medium text-zinc-700 mb-1.5">
-                  Personal responsável
-                </label>
-                <input
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={80}
-                  value={wTrainer}
-                  onChange={(e) => setWTrainer(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
-                  Orientações gerais do personal (opcional)
+                  Orientações gerais (opcional)
                 </label>
                 <textarea
                   rows={3}

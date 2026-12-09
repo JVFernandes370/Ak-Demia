@@ -206,7 +206,7 @@ export function WorkoutRunnerSheet({
   };
 
   return (
-    <div className="space-y-6 pb-24">
+    <div className="max-w-4xl mx-auto space-y-6 pb-24 lg:pb-28">
       {/* Top Bar Back Control */}
       <div className="flex items-center justify-between gap-3">
         <button
@@ -440,10 +440,10 @@ export function WorkoutRunnerSheet({
         </div>
       )}
 
-      {/* Sticky Bottom Finish CTA (Anchored to 430px Mobile Frame) */}
+      {/* Sticky Bottom Finish CTA (Mobile bottom above tab bar, desktop centered bar) */}
       {exercises.length > 0 && (
-        <div className="fixed bottom-[64px] left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 p-3.5 bg-gradient-to-t from-[#F6F7F8] via-[#F6F7F8]/95 to-transparent pointer-events-none">
-          <div className="pointer-events-auto">
+        <div className="fixed bottom-[64px] lg:bottom-0 left-0 right-0 z-30 p-3.5 lg:p-5 bg-gradient-to-t from-[#F6F7F8] via-[#F6F7F8]/95 to-transparent pointer-events-none">
+          <div className="max-w-4xl mx-auto pointer-events-auto">
             <button
               type="button"
               onClick={() => setShowFinishModal(true)}
@@ -456,17 +456,17 @@ export function WorkoutRunnerSheet({
         </div>
       )}
 
-      {/* Exercise Guide Bottom Sheet */}
+      {/* Exercise Guide Bottom Sheet / Desktop Modal */}
       {guideExercise && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end justify-center"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setGuideExercise(null)}
         >
           <div
-            className="w-full max-w-[430px] bg-white rounded-t-3xl p-5 max-h-[85vh] overflow-y-auto pb-safe"
+            className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[85vh] overflow-y-auto pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4" />
+            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
             <div className="flex items-start justify-between gap-3 mb-4">
               <div>
                 <p className="text-xs font-medium text-[#D94618]">
@@ -540,17 +540,17 @@ export function WorkoutRunnerSheet({
         </div>
       )}
 
-      {/* Finish & Log Workout Bottom Sheet */}
+      {/* Finish & Log Workout Bottom Sheet / Desktop Modal */}
       {showFinishModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end justify-center"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setShowFinishModal(false)}
         >
           <div
-            className="w-full max-w-[430px] bg-white rounded-t-3xl p-5 pb-safe"
+            className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4" />
+            <div className="w-10 h-1.5 bg-zinc-300 rounded-full mx-auto mb-4 sm:hidden" />
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display text-lg font-semibold text-[#111317]">
                 Registrar treino concluído

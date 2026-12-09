@@ -56,7 +56,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'uid', 'displayName', 'email', 'goal', 'weeklyGoalDays',
           'heightCm', 'age', 'trainerName', 'trainerCref',
-          'starterSeeded', 'createdAt', 'updatedAt'
+          'reassessmentMonths', 'starterSeeded', 'createdAt', 'updatedAt'
         ]) &&
         data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
@@ -67,8 +67,19 @@ service cloud.firestore {
         data.age is int && data.age >= 12 && data.age <= 100 &&
         data.trainerName is string && data.trainerName.size() <= 80 &&
         data.trainerCref is string && data.trainerCref.size() <= 40 &&
+        (!('reassessmentMonths' in data) || (data.reassessmentMonths is int && data.reassessmentMonths in [1, 3, 6])) &&
         data.starterSeeded is bool &&
         data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserAvatar(data, userId) {
+      return data.keys().hasAll(['ownerId', 'photoDataUrl', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'photoDataUrl', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.photoDataUrl is string &&
+        data.photoDataUrl.size() <= 45000 &&
+        (data.photoDataUrl == '' || data.photoDataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')) &&
         data.updatedAt is timestamp;
     }
 
@@ -157,15 +168,22 @@ service cloud.firestore {
           'waistCm', 'notes', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'ownerId', 'dateKey', 'weightKg', 'bodyFatPct', 'muscleMassKg',
-          'waistCm', 'notes', 'createdAt', 'updatedAt'
+          'ownerId', 'dateKey', 'weightKg', 'heightCm', 'bodyFatPct', 'muscleMassKg',
+          'chestCm', 'waistCm', 'hipCm', 'armCm', 'thighCm', 'calfCm',
+          'notes', 'createdAt', 'updatedAt'
         ]) &&
         data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
         isValidDateKey(data.dateKey) &&
         data.weightKg is number && data.weightKg >= 25 && data.weightKg <= 300 &&
+        (!('heightCm' in data) || (data.heightCm is number && data.heightCm >= 100 && data.heightCm <= 250)) &&
         data.bodyFatPct is number && data.bodyFatPct >= 3 && data.bodyFatPct <= 65 &&
         data.muscleMassKg is number && data.muscleMassKg >= 15 && data.muscleMassKg <= 150 &&
+        (!('chestCm' in data) || (data.chestCm is number && data.chestCm >= 40 && data.chestCm <= 200)) &&
         data.waistCm is number && data.waistCm >= 40 && data.waistCm <= 200 &&
+        (!('hipCm' in data) || (data.hipCm is number && data.hipCm >= 40 && data.hipCm <= 200)) &&
+        (!('armCm' in data) || (data.armCm is number && data.armCm >= 15 && data.armCm <= 80)) &&
+        (!('thighCm' in data) || (data.thighCm is number && data.thighCm >= 25 && data.thighCm <= 120)) &&
+        (!('calfCm' in data) || (data.calfCm is number && data.calfCm >= 15 && data.calfCm <= 80)) &&
         data.notes is string && data.notes.size() <= 200 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
@@ -193,8 +211,10 @@ service cloud.firestore {
           // Action: Update Profile Info & Goals
           incoming().diff(existing()).affectedKeys().hasOnly([
             'displayName', 'goal', 'weeklyGoalDays', 'heightCm', 'age',
-            'trainerName', 'trainerCref', 'updatedAt'
+            'trainerName', 'trainerCref', 'reassessmentMonths', 'updatedAt'
           ]) ||
+          // Action: Update Reassessment Reminder Interval
+          incoming().diff(existing()).affectedKeys().hasOnly(['reassessmentMonths', 'updatedAt']) ||
           // Action: Mark Starter Plan Seeded
           (
             existing().starterSeeded == false &&
@@ -204,6 +224,41 @@ service cloud.firestore {
         );
 
       allow delete: if false;
+
+      // --- Subcollection: /users/{userId}/avatar/{avatarId} ---
+      match /avatar/{avatarId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(avatarId) && isOwner(userId) &&
+          avatarId == 'profile';
+        allow list: if false;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(avatarId) &&
+          avatarId == 'profile' &&
+          isOwner(userId) &&
+          isValidUserAvatar(incoming(), userId) &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId);
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(avatarId) &&
+          avatarId == 'profile' &&
+          isOwner(userId) &&
+          isValidUserAvatar(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['photoDataUrl', 'updatedAt']) &&
+          hasParentUser(userId);
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(avatarId) &&
+          avatarId == 'profile' &&
+          isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid &&
+          hasParentUser(userId);
+      }
 
       // --- Subcollection: /users/{userId}/workouts/{workoutId} ---
       match /workouts/{workoutId} {
@@ -336,10 +391,11 @@ service cloud.firestore {
           incoming().ownerId == existing().ownerId &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time && (
-            // Action: Edit Body Metric Entry
+            // Action: Edit Body Metric & Anthropometric Entry
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'dateKey', 'weightKg', 'bodyFatPct', 'muscleMassKg',
-              'waistCm', 'notes', 'updatedAt'
+              'dateKey', 'weightKg', 'heightCm', 'bodyFatPct', 'muscleMassKg',
+              'chestCm', 'waistCm', 'hipCm', 'armCm', 'thighCm', 'calfCm',
+              'notes', 'updatedAt'
             ])
           ) &&
           hasParentUser(userId);
