@@ -37,6 +37,7 @@ import {
   saveActiveWorkoutSession,
 } from '../lib/gymService';
 import { getCoverImage } from '../data/starterProgram';
+import { parseWorkoutNotesGuides } from '../lib/evolutionContext';
 import { ResilientImage } from './ResilientImage';
 import { ExerciseMediaViewer } from './ExerciseMediaViewer';
 import { WorkoutStartOverlay } from './WorkoutStartOverlay';
@@ -695,10 +696,42 @@ export function WorkoutRunnerSheet({
           </h1>
           <p className="text-xs text-zinc-300 mt-1">
             Prescrito por {workout.trainerName}
-            {workout.notes ? ` — ${workout.notes}` : ''}
+            {(() => {
+              const parsed = parseWorkoutNotesGuides(workout.notes);
+              return parsed.generalNote ? ` — ${parsed.generalNote}` : '';
+            })()}
           </p>
         </div>
       </div>
+
+      {(() => {
+        const parsedGuides = parseWorkoutNotesGuides(workout.notes);
+        if (!parsedGuides.stretchingGuide && !parsedGuides.optionalCardio) return null;
+        return (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {parsedGuides.stretchingGuide && (
+              <div className="rounded-2xl bg-teal-50/75 dark:bg-teal-950/35 border border-teal-200/80 dark:border-teal-800/70 p-3.5 space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-800 dark:text-teal-300">
+                  Alongamento indicado
+                </p>
+                <p className="text-xs text-teal-950 dark:text-teal-100 leading-relaxed">
+                  {parsedGuides.stretchingGuide}
+                </p>
+              </div>
+            )}
+            {parsedGuides.optionalCardio && (
+              <div className="rounded-2xl bg-orange-50/75 dark:bg-[#D94618]/12 border border-orange-200/80 dark:border-[#D94618]/35 p-3.5 space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#D94618]">
+                  Cárdio simples (opcional · pré ou pós)
+                </p>
+                <p className="text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed">
+                  {parsedGuides.optionalCardio}
+                </p>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Live Progress, Workout Clock & Rest Timer Bar */}
       <div className="bg-white dark:bg-[#14171E] rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-4 space-y-3">

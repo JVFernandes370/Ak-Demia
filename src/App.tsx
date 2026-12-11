@@ -1428,6 +1428,8 @@ function GymAppShell() {
             uid={user.uid}
             profile={profile}
             latestMetric={latestMetric}
+            metrics={metrics}
+            logs={logs}
             workouts={workouts}
             initialWorkoutId={personalJumpWorkoutId}
             seeding={seeding}

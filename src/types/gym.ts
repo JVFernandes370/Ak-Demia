@@ -155,6 +155,8 @@ export interface GeneratedWorkoutDraft {
   focus: string;
   daySchedule: string;
   notes: string;
+  stretchingGuide?: string;
+  optionalCardio?: string;
   coverKey: WorkoutCoverKey;
   estimatedMinutes: number;
   difficulty: DifficultyLevel;
@@ -165,6 +167,40 @@ export interface GeneratedProgramResult {
   summary: string;
   adaptationNotes: string;
   workouts: GeneratedWorkoutDraft[];
+}
+
+export interface EvolutionAiContext {
+  assessmentsCount: number;
+  latestAssessmentDate?: string;
+  latestMeasurements?: {
+    weightKg?: number;
+    heightCm?: number;
+    bmi?: number;
+    bodyFatPct?: number;
+    muscleMassKg?: number;
+    chestCm?: number;
+    waistCm?: number;
+    hipCm?: number;
+    armCm?: number;
+    thighCm?: number;
+    calfCm?: number;
+  };
+  progressDeltas?: {
+    weightDeltaKg?: number;
+    muscleDeltaKg?: number;
+    bodyFatDeltaPct?: number;
+    waistDeltaCm?: number;
+  };
+  evolutionNotes: string[];
+  trainingRhythm: {
+    totalWorkoutsLogged: number;
+    workoutsLast30Days: number;
+    avgWorkoutsPerWeek: number;
+    avgDurationMinutes: number | null;
+    predominantFeeling: FeelingType | null;
+    tiredOrIntenseRatioPct: number;
+    lastWorkoutDate?: string;
+  };
 }
 
 export const GOAL_LABELS: Record<GoalType, string> = {

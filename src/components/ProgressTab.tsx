@@ -959,14 +959,14 @@ export function ProgressTab({ uid, profile, logs, metrics, stats, isDark = false
 
               <div>
                 <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  Observação (opcional)
+                  Observações, dores ou comorbidades extras (opcional — usado pela IA)
                 </label>
                 <input
                   type="text"
                   maxLength={200}
                   value={mNotes}
                   onChange={(e) => setMNotes(e.target.value)}
-                  placeholder="Ex.: Avaliação trimestral em jejum"
+                  placeholder="Ex.: Desconforto no joelho esquerdo, pressão controlada ou avaliação em jejum"
                   className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0B0D11] text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                 />
               </div>

@@ -15,7 +15,7 @@ interface ModelCandidate {
 
 const MODEL_CANDIDATES: ModelCandidate[] = [
   { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW, maxAttempts: 1 },
-  { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL, maxAttempts: 2 },
+  { model: 'gemini-3.5-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL, maxAttempts: 2 },
   { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW, maxAttempts: 1 },
 ];
 

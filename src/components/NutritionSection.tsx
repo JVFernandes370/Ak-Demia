@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   AlertCircle,
   BookOpen,
   Check,
@@ -24,6 +25,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import { auth } from '../lib/firebase';
+import { AiRobotGenerationStage } from './AiRobotGenerationStage';
+import { buildEvolutionAiContext, formatEvolutionSyncLabel } from '../lib/evolutionContext';
 import {
   deleteNutritionPlan,
   fetchSavedNutritionPlan,
@@ -44,12 +47,15 @@ import type {
   NutritionSupplementPreference,
   NutritionTrainingTime,
   UserProfile,
+  WorkoutLog,
 } from '../types/gym';
 
 interface NutritionSectionProps {
   uid: string;
   profile: UserProfile;
   latestMetric: BodyMetric | null;
+  metrics: BodyMetric[];
+  logs: WorkoutLog[];
   activeWorkoutsCount: number;
 }
 
@@ -149,9 +155,17 @@ export function NutritionSection({
   uid,
   profile,
   latestMetric,
+  metrics,
+  logs,
   activeWorkoutsCount,
 }: NutritionSectionProps) {
   const [savedPlan, setSavedPlan] = useState<NutritionPlan | null>(null);
+  const [pendingGeneratedPlan, setPendingGeneratedPlan] =
+    useState<GeneratedNutritionResult | null>(null);
+  const [aiStage, setAiStage] = useState<'idle' | 'loading' | 'error' | 'success' | 'preview'>(
+    'idle',
+  );
+  const [savingPendingPlan, setSavingPendingPlan] = useState(false);
   const [loadingSaved, setLoadingSaved] = useState(true);
   const [showForm, setShowForm] = useState(false);
 
@@ -197,6 +211,15 @@ export function NutritionSection({
   const effectiveWeightKg = unlockedMetrics?.weightKg ?? latestMetric?.weightKg ?? 0;
   const effectiveHeightCm = unlockedMetrics?.heightCm ?? latestMetric?.heightCm ?? 0;
   const hasInitialAssessment = effectiveWeightKg >= 25 && effectiveHeightCm >= 100;
+
+  const evolutionContext = useMemo(
+    () => buildEvolutionAiContext(metrics, logs, profile),
+    [metrics, logs, profile],
+  );
+  const evolutionSyncLabel = useMemo(
+    () => formatEvolutionSyncLabel(evolutionContext),
+    [evolutionContext],
+  );
 
   const shoppingStorageKey = useMemo(() => `forjafit_shopping_v1_${uid}`, [uid]);
 
@@ -367,6 +390,10 @@ export function NutritionSection({
     const monthlyBudgetBrl =
       Number.isFinite(parsedBudget) && parsedBudget >= 150 ? Math.min(20000, parsedBudget) : 0;
 
+    // Close the form and reveal the animated robot thinking & writing stage
+    setShowForm(false);
+    setPendingGeneratedPlan(null);
+    setAiStage('loading');
     setGenerating(true);
     try {
       const idToken = (await auth.currentUser?.getIdToken())?.trim();
@@ -396,6 +423,7 @@ export function NutritionSection({
           heightCm: effectiveHeightCm || profile.heightCm,
           weightKg: effectiveWeightKg || undefined,
           weeklyGoalDays: profile.weeklyGoalDays || Math.max(3, activeWorkoutsCount),
+          evolutionContext,
         }),
       });
 
@@ -427,17 +455,9 @@ export function NutritionSection({
         throw new Error(data?.error || 'Não foi possível montar o cardápio agora. Tente novamente.');
       }
 
-      const persisted = await saveNutritionPlan(uid, data);
-      setSavedPlan(persisted);
-      setShowForm(false);
+      setPendingGeneratedPlan(data);
       setExpandedMealIdx(0);
-      setCheckedShopping({});
-      try {
-        localStorage.removeItem(shoppingStorageKey);
-      } catch {
-        // ignore
-      }
-      setSuccessMsg('Cardápio montado e salvo no seu perfil.');
+      setAiStage('success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (!msg || /did not match the expected pattern/i.test(msg)) {
@@ -447,8 +467,36 @@ export function NutritionSection({
       } else {
         setErrorMsg(msg);
       }
+      setAiStage('error');
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleSavePendingNutritionPlan = async () => {
+    if (!pendingGeneratedPlan || savingPendingPlan) return;
+    setSavingPendingPlan(true);
+    setErrorMsg(null);
+    try {
+      const persisted = await saveNutritionPlan(uid, pendingGeneratedPlan);
+      setSavedPlan(persisted);
+      setPendingGeneratedPlan(null);
+      setAiStage('idle');
+      setShowForm(false);
+      setExpandedMealIdx(0);
+      setCheckedShopping({});
+      try {
+        localStorage.removeItem(shoppingStorageKey);
+      } catch {
+        // ignore
+      }
+      setSuccessMsg('Plano nutricional salvo no seu perfil!');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Não foi possível salvar o plano nutricional agora.',
+      );
+    } finally {
+      setSavingPendingPlan(false);
     }
   };
 
@@ -467,10 +515,13 @@ export function NutritionSection({
     }
   };
 
+  const isPreviewMode = aiStage === 'preview' && Boolean(pendingGeneratedPlan);
+  const activeDisplayPlan = isPreviewMode ? pendingGeneratedPlan : savedPlan;
+
   const checkedCount = useMemo(() => {
-    if (!savedPlan) return 0;
-    return savedPlan.shoppingList.filter((item) => checkedShopping[item]).length;
-  }, [savedPlan, checkedShopping]);
+    if (!activeDisplayPlan) return 0;
+    return activeDisplayPlan.shoppingList.filter((item) => checkedShopping[item]).length;
+  }, [activeDisplayPlan, checkedShopping]);
 
   if (loadingSaved) {
     return (
@@ -485,7 +536,7 @@ export function NutritionSection({
 
   return (
     <div className="space-y-6">
-      {errorMsg && (
+      {errorMsg && aiStage !== 'error' && (
         <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{errorMsg}</span>
@@ -507,6 +558,23 @@ export function NutritionSection({
           </button>
         </div>
       )}
+
+      {/* Animated AI Robot Stage for Nutrition */}
+      {hasInitialAssessment &&
+        (aiStage === 'loading' || aiStage === 'error' || aiStage === 'success') && (
+          <AiRobotGenerationStage
+            mode="nutrition"
+            status={aiStage}
+            errorMessage={errorMsg}
+            evolutionSummaryLabel={evolutionSyncLabel}
+            onRetry={executeGenerateNutrition}
+            onBackToForm={() => {
+              setAiStage('idle');
+              setShowForm(true);
+            }}
+            onViewResult={() => setAiStage('preview')}
+          />
+        )}
 
       {/* Mandatory Initial Assessment Gate (Weight & Height ONLY) */}
       {!hasInitialAssessment && (
@@ -592,8 +660,8 @@ export function NutritionSection({
         </section>
       )}
 
-      {/* Intake Form Mode (unlocked + either no saved plan yet, or user clicked to edit/regenerate) */}
-      {hasInitialAssessment && showForm && (
+      {/* Intake Form Mode (unlocked + idle + either no saved plan yet, or user clicked to edit/regenerate) */}
+      {hasInitialAssessment && aiStage === 'idle' && showForm && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <section className="lg:col-span-8 bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 space-y-6">
             <div className="flex items-start justify-between gap-3">
@@ -1001,20 +1069,29 @@ export function NutritionSection({
                 </div>
               </div>
 
-              {/* Contextual profile metrics summary */}
-              <div className="rounded-2xl bg-zinc-50 dark:bg-[#0B0D11]/70 border border-zinc-200/80 dark:border-zinc-800 px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="font-semibold text-[#111317] dark:text-zinc-100">
-                  Base da avaliação:
-                </span>
-                <span className="font-mono tabular-nums">{effectiveWeightKg} kg</span>
-                <span className="text-zinc-400">·</span>
-                <span className="font-mono tabular-nums">{effectiveHeightCm} cm</span>
-                <span className="text-zinc-400">·</span>
-                <span className="font-mono tabular-nums">{profile.age} anos</span>
-                <span className="text-zinc-400">·</span>
-                <span className="font-mono tabular-nums">
-                  {profile.weeklyGoalDays}x treinos/sem
-                </span>
+              {/* Contextual profile metrics + Evolution sync summary */}
+              <div className="rounded-2xl bg-zinc-50 dark:bg-[#0B0D11]/70 border border-zinc-200/80 dark:border-zinc-800 px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-semibold text-[#111317] dark:text-zinc-100">
+                    Base da avaliação:
+                  </span>
+                  <span className="font-mono tabular-nums">{effectiveWeightKg} kg</span>
+                  <span className="text-zinc-400">·</span>
+                  <span className="font-mono tabular-nums">{effectiveHeightCm} cm</span>
+                  <span className="text-zinc-400">·</span>
+                  <span className="font-mono tabular-nums">{profile.age} anos</span>
+                  <span className="text-zinc-400">·</span>
+                  <span className="font-mono tabular-nums">
+                    {profile.weeklyGoalDays}x treinos/sem
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                  <Activity className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
+                  <span>
+                    <strong className="text-zinc-700 dark:text-zinc-200">{evolutionSyncLabel}</strong>{' '}
+                    — medidas, ritmo e observações/comorbidades extras da Evolução serão considerados.
+                  </span>
+                </p>
               </div>
 
               <button
@@ -1074,42 +1151,76 @@ export function NutritionSection({
         </div>
       )}
 
-      {/* Saved Plan Display */}
-      {hasInitialAssessment && !showForm && savedPlan && (
+      {/* Active Saved Plan OR Fresh AI Preview Display */}
+      {hasInitialAssessment &&
+        ((aiStage === 'idle' && !showForm && activeDisplayPlan) ||
+          (isPreviewMode && activeDisplayPlan)) && (
         <div className="space-y-6">
+          {isPreviewMode && (
+            <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/35 border-2 border-emerald-500/70 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-emerald-950 dark:text-emerald-100">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <div className="text-xs leading-relaxed">
+                  <p className="font-semibold text-sm">
+                    Prévia do seu plano nutricional pronta!
+                  </p>
+                  <p className="text-emerald-900/85 dark:text-emerald-200/90">
+                    Revise suas metas diárias, refeições e lista de compras abaixo e clique em <strong>Salvar este plano nutricional</strong> no final da página.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAiStage('idle');
+                  setPendingGeneratedPlan(null);
+                  setShowForm(true);
+                }}
+                className="min-h-[40px] px-3.5 rounded-xl bg-white dark:bg-[#14171E] border border-emerald-300 dark:border-emerald-800 text-xs font-medium text-emerald-950 dark:text-emerald-100 inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Refazer questionário
+              </button>
+            </div>
+          )}
+
           {/* Top Hero: Daily Targets & Actions */}
           <section className="bg-[#111317] dark:bg-[#14171E] dark:border dark:border-zinc-800 text-white rounded-3xl p-5 sm:p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div className="space-y-1.5">
                 <p className="text-xs font-medium text-[#5EEAD4]">
-                  Cardápio Personal IA · {GOAL_LABEL_MAP[savedPlan.goal]} · {savedPlan.mealsPerDay} refeições/dia
+                  {isPreviewMode ? 'Prévia Personal IA' : 'Cardápio Personal IA'} ·{' '}
+                  {GOAL_LABEL_MAP[activeDisplayPlan.goal]} · {activeDisplayPlan.mealsPerDay}{' '}
+                  refeições/dia
                 </p>
                 <h2 className="font-display text-xl sm:text-2xl font-semibold text-white">
-                  Seu plano nutricional ativo
+                  {isPreviewMode ? 'Visualize seu plano nutricional' : 'Seu plano nutricional ativo'}
                 </h2>
                 <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-2xl">
-                  {savedPlan.summary}
+                  {activeDisplayPlan.summary}
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowForm(true)}
-                  className="min-h-[44px] px-4 rounded-xl bg-white/12 hover:bg-white/18 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Refazer / Ajustar
-                </button>
-                <button
-                  type="button"
-                  disabled={deleting}
-                  aria-label="Excluir cardápio salvo"
-                  onClick={handleDeletePlan}
-                  className="min-w-[44px] min-h-[44px] rounded-xl bg-white/8 hover:bg-red-500/25 text-zinc-300 hover:text-red-200 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
+              {!isPreviewMode && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowForm(true)}
+                    className="min-h-[44px] px-4 rounded-xl bg-white/12 hover:bg-white/18 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Refazer / Ajustar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    aria-label="Excluir cardápio salvo"
+                    onClick={handleDeletePlan}
+                    className="min-w-[44px] min-h-[44px] rounded-xl bg-white/8 hover:bg-red-500/25 text-zinc-300 hover:text-red-200 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* 4 Macro KPIs */}
@@ -1120,28 +1231,28 @@ export function NutritionSection({
                   Meta calórica
                 </p>
                 <p className="font-mono text-xl sm:text-2xl font-bold text-white tabular-nums mt-1">
-                  {savedPlan.dailyTargets.caloriesKcal}
+                  {activeDisplayPlan.dailyTargets.caloriesKcal}
                   <span className="text-xs font-normal text-zinc-400 ml-1">kcal</span>
                 </p>
               </div>
               <div className="rounded-2xl bg-white/8 border border-white/10 p-3.5">
                 <p className="text-[11px] text-zinc-400">Proteínas</p>
                 <p className="font-mono text-xl sm:text-2xl font-bold text-[#5EEAD4] tabular-nums mt-1">
-                  {savedPlan.dailyTargets.proteinG}
+                  {activeDisplayPlan.dailyTargets.proteinG}
                   <span className="text-xs font-normal text-zinc-400 ml-1">g/dia</span>
                 </p>
               </div>
               <div className="rounded-2xl bg-white/8 border border-white/10 p-3.5">
                 <p className="text-[11px] text-zinc-400">Carboidratos</p>
                 <p className="font-mono text-xl sm:text-2xl font-bold text-white tabular-nums mt-1">
-                  {savedPlan.dailyTargets.carbsG}
+                  {activeDisplayPlan.dailyTargets.carbsG}
                   <span className="text-xs font-normal text-zinc-400 ml-1">g/dia</span>
                 </p>
               </div>
               <div className="rounded-2xl bg-white/8 border border-white/10 p-3.5">
                 <p className="text-[11px] text-zinc-400">Gorduras boas</p>
                 <p className="font-mono text-xl sm:text-2xl font-bold text-white tabular-nums mt-1">
-                  {savedPlan.dailyTargets.fatG}
+                  {activeDisplayPlan.dailyTargets.fatG}
                   <span className="text-xs font-normal text-zinc-400 ml-1">g/dia</span>
                 </p>
               </div>
@@ -1153,42 +1264,42 @@ export function NutritionSection({
                 <Droplets className="w-3.5 h-3.5 text-sky-400" />
                 Água:{' '}
                 <strong className="font-mono text-white tabular-nums">
-                  {savedPlan.dailyTargets.waterLiters} L/dia
+                  {activeDisplayPlan.dailyTargets.waterLiters} L/dia
                 </strong>
               </span>
               <span className="text-zinc-600">·</span>
               <span className="inline-flex items-center gap-1.5">
                 <Wallet className="w-3.5 h-3.5 text-[#5EEAD4]" />
-                {BUDGET_LABEL_MAP[savedPlan.budgetTier]}:{' '}
+                {BUDGET_LABEL_MAP[activeDisplayPlan.budgetTier]}:{' '}
                 <strong className="text-white">
-                  {savedPlan.dailyTargets.estimatedMonthlyCostLabel}
+                  {activeDisplayPlan.dailyTargets.estimatedMonthlyCostLabel}
                 </strong>
               </span>
               <span className="text-zinc-600">·</span>
               <span className="inline-flex items-center gap-1.5">
                 <Pill className="w-3.5 h-3.5 text-amber-300" />
-                {SUPPLEMENT_LABEL_MAP[savedPlan.supplementPreference]}
+                {SUPPLEMENT_LABEL_MAP[activeDisplayPlan.supplementPreference]}
               </span>
-              {savedPlan.allergies.length > 0 && (
+              {activeDisplayPlan.allergies.length > 0 && (
                 <>
                   <span className="text-zinc-600">·</span>
                   <span className="text-amber-300">
-                    Sem: {savedPlan.allergies.join(', ')}
+                    Sem: {activeDisplayPlan.allergies.join(', ')}
                   </span>
                 </>
               )}
-              {((savedPlan.comorbidities && savedPlan.comorbidities.length > 0) ||
-                savedPlan.comorbidityNotes) && (
+              {((activeDisplayPlan.comorbidities && activeDisplayPlan.comorbidities.length > 0) ||
+                activeDisplayPlan.comorbidityNotes) && (
                 <>
                   <span className="text-zinc-600">·</span>
                   <span className="inline-flex items-center gap-1.5 text-rose-300">
                     <HeartPulse className="w-3.5 h-3.5" />
                     Adaptado:{' '}
                     {[
-                      ...(savedPlan.comorbidities || []).map(
+                      ...(activeDisplayPlan.comorbidities || []).map(
                         (c) => COMORBIDITY_LABEL_MAP[c] || c,
                       ),
-                      ...(savedPlan.comorbidityNotes ? ['Outras'] : []),
+                      ...(activeDisplayPlan.comorbidityNotes ? ['Outras'] : []),
                     ].join(', ')}
                   </span>
                 </>
@@ -1203,7 +1314,7 @@ export function NutritionSection({
               <div className="flex items-center justify-between px-1">
                 <div>
                   <h3 className="font-display text-base font-semibold text-[#111317] dark:text-zinc-100">
-                    Cardápio diário ({savedPlan.meals.length} refeições)
+                    Cardápio diário ({activeDisplayPlan.meals.length} refeições)
                   </h3>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                     Toque em cada refeição para ver porções, trocas equivalentes e dica de preparo.
@@ -1212,7 +1323,7 @@ export function NutritionSection({
               </div>
 
               <div className="space-y-3">
-                {savedPlan.meals.map((meal, idx) => {
+                {activeDisplayPlan.meals.map((meal, idx) => {
                   const isExpanded = expandedMealIdx === idx;
                   return (
                     <article
@@ -1300,87 +1411,88 @@ export function NutritionSection({
               </div>
             </section>
 
-            {/* Right Column: Comorbidities + Supplements + Weekly Shopping List + Health Guidelines */}
+            {/* Right Column: Comorbidities (when saved) + Supplements + Weekly Shopping List + Health Guidelines */}
             <div className="lg:col-span-5 space-y-5">
-              {/* Inline Comorbidities Card directly on the meal plan screen */}
-              <section className="bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 space-y-3.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-2xl bg-[#D94618]/12 text-[#D94618] flex items-center justify-center shrink-0">
-                      <HeartPulse className="w-4 h-4" />
+              {!isPreviewMode && (
+                <section className="bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 space-y-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-2xl bg-[#D94618]/12 text-[#D94618] flex items-center justify-center shrink-0">
+                        <HeartPulse className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="font-display text-base font-semibold text-[#111317] dark:text-zinc-100">
+                          Comorbidades e saúde
+                        </h3>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                          Diabetes, hipertensão, tireoide e outras condições
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="font-display text-base font-semibold text-[#111317] dark:text-zinc-100">
-                        Comorbidades e saúde
-                      </h3>
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        Diabetes, hipertensão, tireoide e outras condições
-                      </p>
-                    </div>
-                  </div>
-                  {(comorbidities.length > 0 || comorbidityNotes.trim()) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setComorbidities([]);
-                        setComorbidityNotes('');
-                      }}
-                      className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-[#D94618] cursor-pointer"
-                    >
-                      Limpar
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {COMORBIDITY_OPTIONS.map((opt) => {
-                    const selected = comorbidities.includes(opt.key);
-                    return (
+                    {(comorbidities.length > 0 || comorbidityNotes.trim()) && (
                       <button
-                        key={opt.key}
                         type="button"
-                        onClick={() => toggleComorbidity(opt.key)}
-                        className={`min-h-[40px] px-3 rounded-xl text-xs font-medium border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                          selected
-                            ? 'bg-[#D94618] border-[#D94618] text-white'
-                            : 'bg-zinc-50 dark:bg-[#1B1F29] border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                        }`}
+                        onClick={() => {
+                          setComorbidities([]);
+                          setComorbidityNotes('');
+                        }}
+                        className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-[#D94618] cursor-pointer"
                       >
-                        {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
-                        <span>{opt.label}</span>
+                        Limpar
                       </button>
-                    );
-                  })}
-                </div>
+                    )}
+                  </div>
 
-                <input
-                  type="text"
-                  maxLength={240}
-                  value={comorbidityNotes}
-                  onChange={(e) => setComorbidityNotes(e.target.value)}
-                  placeholder="Outra condição ou observação médica (opcional)..."
-                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-[#0B0D11] text-xs sm:text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
-                />
+                  <div className="flex flex-wrap gap-2">
+                    {COMORBIDITY_OPTIONS.map((opt) => {
+                      const selected = comorbidities.includes(opt.key);
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => toggleComorbidity(opt.key)}
+                          className={`min-h-[40px] px-3 rounded-xl text-xs font-medium border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                            selected
+                              ? 'bg-[#D94618] border-[#D94618] text-white'
+                              : 'bg-zinc-50 dark:bg-[#1B1F29] border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                          }`}
+                        >
+                          {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                <button
-                  type="button"
-                  disabled={generating}
-                  onClick={() => setShowDisclaimerModal(true)}
-                  className="w-full min-h-[44px] px-4 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-65 transition-colors"
-                >
-                  {generating ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Atualizando plano...
-                    </>
-                  ) : (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      Atualizar plano com estas comorbidades
-                    </>
-                  )}
-                </button>
-              </section>
+                  <input
+                    type="text"
+                    maxLength={240}
+                    value={comorbidityNotes}
+                    onChange={(e) => setComorbidityNotes(e.target.value)}
+                    placeholder="Outra condição ou observação médica (opcional)..."
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-[#0B0D11] text-xs sm:text-sm text-[#111317] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
+                  />
+
+                  <button
+                    type="button"
+                    disabled={generating}
+                    onClick={() => setShowDisclaimerModal(true)}
+                    className="w-full min-h-[44px] px-4 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-65 transition-colors"
+                  >
+                    {generating ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Atualizando plano...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Atualizar plano com estas comorbidades
+                      </>
+                    )}
+                  </button>
+                </section>
+              )}
 
               {/* Supplements Card */}
               <section className="bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 space-y-3.5">
@@ -1393,18 +1505,18 @@ export function NutritionSection({
                       Pré-treino e suplementação
                     </h3>
                     <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                      {SUPPLEMENT_LABEL_MAP[savedPlan.supplementPreference]}
+                      {SUPPLEMENT_LABEL_MAP[activeDisplayPlan.supplementPreference]}
                     </p>
                   </div>
                 </div>
 
-                {savedPlan.supplements.length === 0 ? (
+                {activeDisplayPlan.supplements.length === 0 ? (
                   <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed bg-zinc-50 dark:bg-[#1B1F29]/70 rounded-2xl p-3.5">
                     Conforme sua preferência, este plano foi montado 100% com alimentação natural e comida de verdade, sem necessidade de suplementos.
                   </p>
                 ) : (
                   <div className="space-y-2.5">
-                    {savedPlan.supplements.map((sup, idx) => (
+                    {activeDisplayPlan.supplements.map((sup, idx) => (
                       <div
                         key={`${sup.name}-${idx}`}
                         className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-[#1B1F29]/50 p-3.5 space-y-1"
@@ -1431,7 +1543,7 @@ export function NutritionSection({
               </section>
 
               {/* Shopping List Checklist */}
-              {savedPlan.shoppingList.length > 0 && (
+              {activeDisplayPlan.shoppingList.length > 0 && (
                 <section className="bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
@@ -1448,12 +1560,12 @@ export function NutritionSection({
                       </div>
                     </div>
                     <span className="text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
-                      {checkedCount}/{savedPlan.shoppingList.length}
+                      {checkedCount}/{activeDisplayPlan.shoppingList.length}
                     </span>
                   </div>
 
                   <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80 max-h-[300px] overflow-y-auto pr-1">
-                    {savedPlan.shoppingList.map((item, idx) => {
+                    {activeDisplayPlan.shoppingList.map((item, idx) => {
                       const done = Boolean(checkedShopping[item]);
                       return (
                         <button
@@ -1504,7 +1616,7 @@ export function NutritionSection({
                 </div>
 
                 <div className="space-y-3">
-                  {savedPlan.healthGuidelines.map((guide, idx) => (
+                  {activeDisplayPlan.healthGuidelines.map((guide, idx) => (
                     <div
                       key={`${guide.title}-${idx}`}
                       className="rounded-2xl bg-zinc-50 dark:bg-[#1B1F29]/60 border border-zinc-200/70 dark:border-zinc-800 p-3.5 space-y-1"
@@ -1527,8 +1639,54 @@ export function NutritionSection({
 
           {/* Responsible Disclaimer */}
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed px-1">
-            {savedPlan.disclaimer}
+            {activeDisplayPlan.disclaimer}
           </p>
+
+          {/* Bottom Save Action Bar when previewing a newly generated Nutrition Plan */}
+          {isPreviewMode && (
+            <section className="bg-white dark:bg-[#14171E] rounded-3xl border-2 border-emerald-500/70 p-5 sm:p-6 space-y-3">
+              <div className="space-y-1">
+                <h3 className="font-display text-base sm:text-lg font-semibold text-[#111317] dark:text-zinc-100">
+                  Gostou do seu plano nutricional?
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Salve agora para deixar este cardápio e sua lista de compras ativos no seu perfil.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="button"
+                  disabled={savingPendingPlan}
+                  onClick={handleSavePendingNutritionPlan}
+                  className="flex-1 min-h-[50px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition-colors"
+                >
+                  {savingPendingPlan ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Salvando plano nutricional...
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-4 h-4" />
+                      Salvar este plano nutricional
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingPendingPlan}
+                  onClick={() => {
+                    setPendingGeneratedPlan(null);
+                    setAiStage('idle');
+                    setShowForm(!savedPlan);
+                  }}
+                  className="min-h-[50px] px-4 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[#111317] dark:text-zinc-100 text-xs sm:text-sm font-medium cursor-pointer disabled:opacity-60 transition-colors"
+                >
+                  {savedPlan ? 'Descartar e manter o anterior' : 'Refazer formulário'}
+                </button>
+              </div>
+            </section>
+          )}
         </div>
       )}
 

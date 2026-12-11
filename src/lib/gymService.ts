@@ -42,6 +42,7 @@ import {
   type WorkoutPlan,
 } from '../types/gym';
 import { STARTER_WORKOUTS } from '../data/starterProgram';
+import { composeWorkoutNotesWithGuides } from './evolutionContext';
 
 function clampString(value: string, maxLength: number, fallback = ''): string {
   const trimmed = value.trim();
@@ -414,7 +415,11 @@ export async function saveGeneratedWorkoutProgram(
         focus: clampString(draft.focus, BLUEPRINT_LIMITS.workoutFocusMax, 'Treino Personalizado'),
         daySchedule: clampString(draft.daySchedule, BLUEPRINT_LIMITS.workoutScheduleMax, `Rodízio ${code}`),
         trainerName: 'Personal IA · ForjaFit',
-        notes: clampString(draft.notes, BLUEPRINT_LIMITS.workoutNotesMax, ''),
+        notes: clampString(
+          composeWorkoutNotesWithGuides(draft.notes, draft.stretchingGuide, draft.optionalCardio),
+          BLUEPRINT_LIMITS.workoutNotesMax,
+          '',
+        ),
         coverKey: draft.coverKey,
         estimatedMinutes: Math.round(clampNumber(draft.estimatedMinutes, 10, 180, 45)),
         difficulty: draft.difficulty,

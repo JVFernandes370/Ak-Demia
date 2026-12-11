@@ -1,5 +1,6 @@
 import { Type } from '@google/genai';
 import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
+import { formatEvolutionContextForPrompt } from './evolutionPromptHelper.ts';
 import {
   formatGeminiErrorResponse,
   generateStructuredJsonWithFallback,
@@ -312,12 +313,20 @@ export async function handleGenerateNutritionRequest(
     userContextLines.push('Comorbidades ou condições de saúde: Nenhuma relatada.');
   }
 
+  const evolutionPrompt = formatEvolutionContextForPrompt(body.evolutionContext);
+
+  if (evolutionPrompt.lines.length > 0) {
+    userContextLines.push('--- DADOS DA ABA EVOLUÇÃO DO ALUNO ---');
+    userContextLines.push(...evolutionPrompt.lines);
+  }
+
   const systemInstruction = [
     'Você é um especialista em Nutrição Esportiva e Educação Alimentar escrevendo em Português do Brasil claro, acolhedor e profissional.',
     'Baseie rigorosamente suas recomendações no Guia Alimentar para a População Brasileira (Ministério da Saúde) — priorizando alimentos in natura e minimamente processados, combinações tradicionais brasileiras como arroz, feijão, carnes magras, ovos, frutas, legumes, verduras e raízes, evitando alimentos ultraprocessados — e nas diretrizes científicas de nutrição esportiva e educação física (SBMEE, ISSN, ACSM).',
+    'ANALISE TAMBÉM OS DADOS DA ABA EVOLUÇÃO (medidas corporais, gordura, massa muscular, tendência de evolução, observações/comorbidades extras escritas na Evolução e o ritmo real de treinos do usuário) para calibrar calorias, proteínas, carboidratos, hidratação e recuperação exatamente ao ritmo atual da pessoa.',
     `Monte exatamente ${mealsPerDay} refeições diárias bem distribuídas ao longo do dia, ajustadas ao horário de treino (${TRAINING_TIME_TEXT[trainingTime]}) e ao orçamento informado.`,
-    'RESPEITE RIGOROSAMENTE todas as alergias, intolerâncias, comorbidades e estilo alimentar: nunca inclua ingredientes proibidos e adapte rigorosamente índice glicêmico, sódio, gorduras, carga proteica e estimulantes às condições de saúde informadas.',
-    'Se houver comorbidades (como diabetes, hipertensão, tireoide, gastrite ou condição renal), explique claramente os cuidados adotados no summary e inclua orientações específicas em healthGuidelines reforçando o acompanhamento médico e nutricional.',
+    'RESPEITE RIGOROSAMENTE todas as alergias, intolerâncias, comorbidades (tanto as do formulário quanto quaisquer condições/observações extras vindas da aba Evolução) e estilo alimentar: nunca inclua ingredientes proibidos e adapte rigorosamente índice glicêmico, sódio, gorduras, carga proteica e estimulantes às condições de saúde informadas.',
+    'Se houver comorbidades (como diabetes, hipertensão, tireoide, gastrite, condição renal ou observações extras da Evolução), explique claramente os cuidados adotados no summary e inclua orientações específicas em healthGuidelines reforçando o acompanhamento médico e nutricional.',
     'Informe porções práticas em medidas caseiras e gramas (ex.: "120g de peito de frango grelhado (1 filé médio)", "150g de arroz cozido (4 colheres de sopa)").',
     'Inclua 2 a 3 opções inteligentes de substituição (swapOptions) em cada refeição para dar flexibilidade e manter o custo sob controle.',
     'Em healthGuidelines, traga 4 a 5 orientações educativas práticas citando claramente a referência (ex.: "Ministério da Saúde — Guia Alimentar para a População Brasileira", "SBMEE — Nutrição no Exercício", "ISSN — Proteína e Recuperação", "ACSM — Hidratação no Treino").',

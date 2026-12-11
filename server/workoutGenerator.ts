@@ -1,6 +1,12 @@
 import { Type } from '@google/genai';
 import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
 import {
+  EXERCISE_CLASSES,
+  EXPANDED_EXERCISE_LIBRARY,
+  type LibraryExercise,
+} from '../src/data/exerciseLibrary.ts';
+import { formatEvolutionContextForPrompt } from './evolutionPromptHelper.ts';
+import {
   formatGeminiErrorResponse,
   generateStructuredJsonWithFallback,
 } from './geminiClient.ts';
@@ -141,6 +147,93 @@ function sanitizeDifficulty(val: unknown, fallback: 'iniciante' | 'intermediario
   return fallback;
 }
 
+function normalizeLookupName(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+const LIBRARY_BY_NORMALIZED_NAME = new Map<string, LibraryExercise>(
+  EXPANDED_EXERCISE_LIBRARY.map((ex) => [normalizeLookupName(ex.name), ex]),
+);
+
+function getCompatibleLibraryExercises(environment: string): LibraryExercise[] {
+  const strengthOnly = EXPANDED_EXERCISE_LIBRARY.filter((ex) => ex.classId !== 'cardio');
+  if (environment === 'peso_corporal') {
+    return strengthOnly.filter((ex) => ex.equipment === 'Peso Corporal');
+  }
+  if (environment === 'halteres_casa') {
+    return strengthOnly.filter(
+      (ex) => ex.equipment === 'Halteres' || ex.equipment === 'Peso Corporal',
+    );
+  }
+  if (environment === 'academia_basica') {
+    return strengthOnly.filter(
+      (ex) =>
+        ex.equipment === 'Halteres' ||
+        ex.equipment === 'Peso Corporal' ||
+        ex.equipment === 'Polia' ||
+        ex.equipment === 'Barra',
+    );
+  }
+  return strengthOnly;
+}
+
+function buildLibraryCatalogPrompt(environment: string): string {
+  const allowed = getCompatibleLibraryExercises(environment);
+  const byClass = new Map<string, string[]>();
+
+  for (const ex of allowed) {
+    const clsName = EXERCISE_CLASSES.find((c) => c.id === ex.classId)?.name || ex.classId;
+    const list = byClass.get(clsName) || [];
+    list.push(`${ex.name} [${ex.muscleGroup} · ${ex.equipment}]`);
+    byClass.set(clsName, list);
+  }
+
+  const sections: string[] = [];
+  for (const [clsName, items] of byClass.entries()) {
+    sections.push(`- ${clsName}: ${items.join('; ')}`);
+  }
+
+  const cardioOptions = EXPANDED_EXERCISE_LIBRARY.filter((ex) => ex.classId === 'cardio')
+    .map((ex) => ex.name)
+    .join(', ');
+
+  return [
+    'BIBLIOTECA OFICIAL DE EXERCÍCIOS DO FORJAFIT (ESCOLHA OS EXERCÍCIOS EXATAMENTE DESTA LISTA, USANDO OS NOMES EXATOS):',
+    ...sections,
+    `OPÇÕES DE CÁRDIO SIMPLES PARA SUGERIR COMO OPCIONAL (PRÉ OU PÓS-TREINO): ${cardioOptions}, Caminhada leve na esteira, Bicicleta ergométrica em ritmo leve.`,
+  ].join('\n');
+}
+
+function composeSafeNotes(
+  baseNotes: string,
+  stretchingGuide: string,
+  optionalCardio: string,
+): string {
+  const cleanBase = baseNotes.trim().replace(/\s+/g, ' ');
+  const cleanStretch = stretchingGuide.trim().replace(/\s+/g, ' ');
+  const cleanCardio = optionalCardio.trim().replace(/\s+/g, ' ');
+
+  const segments: string[] = [];
+  if (cleanStretch) {
+    segments.push(`Alongamento: ${cleanStretch.slice(0, 140)}`);
+  }
+  if (cleanCardio) {
+    segments.push(`Cárdio opcional: ${cleanCardio.slice(0, 140)}`);
+  }
+  if (cleanBase && !cleanBase.toLowerCase().includes('alongamento:')) {
+    const remaining = 395 - segments.join(' | ').length - (segments.length > 0 ? 3 : 0);
+    if (remaining >= 24) {
+      segments.unshift(cleanBase.slice(0, remaining));
+    }
+  }
+  return segments.join(' | ').slice(0, 400);
+}
+
 export interface GenerateWorkoutResult {
   status: number;
   body: Record<string, unknown>;
@@ -211,6 +304,8 @@ export async function handleGenerateWorkoutRequest(
   const heightCm = body.heightCm !== undefined ? clampFloat(body.heightCm, 100, 250, 175) : null;
   const weightKg = body.weightKg !== undefined ? clampFloat(body.weightKg, 25, 300, 72) : null;
 
+  const evolutionPrompt = formatEvolutionContextForPrompt(body.evolutionContext);
+
   const splitCount = Math.min(
     Math.max(
       daysPerWeek <= 2 ? 2 : daysPerWeek === 3 ? 3 : daysPerWeek === 4 ? 4 : daysPerWeek === 5 ? 5 : 3,
@@ -233,19 +328,29 @@ export async function handleGenerateWorkoutRequest(
   if (weightKg) userContextLines.push(`Peso corporal atual: ${weightKg} kg`);
   if (hasComorbidities && comorbiditiesText) {
     userContextLines.push(
-      `COMORBIDADES / DORES / LIMITAÇÕES RELATADAS PELO ALUNO (PRIORIDADE MÁXIMA DE SEGURANÇA): "${comorbiditiesText}"`,
+      `COMORBIDADES / DORES / LIMITAÇÕES DO FORMULÁRIO (PRIORIDADE MÁXIMA DE SEGURANÇA): "${comorbiditiesText}"`,
     );
   } else {
-    userContextLines.push('Comorbidades ou lesões: Nenhuma relatada.');
+    userContextLines.push('Comorbidades no formulário atual: Nenhuma relatada.');
   }
 
+  if (evolutionPrompt.lines.length > 0) {
+    userContextLines.push('--- DADOS DA ABA EVOLUÇÃO DO ALUNO ---');
+    userContextLines.push(...evolutionPrompt.lines);
+  }
+
+  const libraryCatalogText = buildLibraryCatalogPrompt(environment);
+
   const systemInstruction = [
-    'Você é um Personal Trainer e Educador Físico especialista em prescrição de treinamento resistido e reabilitação preventiva, escrevendo em Português do Brasil claro e direto.',
-    'Monte um plano de treinos dividido em fichas rotativas (ex.: A, B, C...) para o aluno alternar a cada dia sem repetir o mesmo grupamento muscular em dias seguidos.',
-    `Crie exatamente ${splitCount} fichas distintas (códigos sequenciais como A, B, C...) com exatamente ${exercisesPerWorkout} exercícios bem escolhidos em cada ficha.`,
-    'Se o aluno relatou qualquer comorbidade, dor articular, lesão ou doença, ADAPTE rigorosamente os exercícios: substitua movimentos de alto impacto/risco por alternativas seguras, reduza a carga inicial sugerida, inclua orientações de segurança específicas em adaptationNotes, notes da ficha e postureTip dos exercícios, e recomende acompanhamento médico quando apropriado.',
-    'Para cada exercício informe: nome claro em português, grupo muscular, séries (2 a 5), repetições (ex.: "10-12" ou "45s"), peso ideal sugerido em kg (0 quando peso corporal; valores realistas para o nível e peso do aluno), descanso em segundos (30 a 150), instrução prática de como fazer passo a passo (2 frases objetivas) e dica técnica de postura.',
-    'Use coverKey = "upper" para treinos focados em peito/ombro/braços, "lower" para pernas/glúteos, "back" para costas/core, e "hero" para corpo inteiro ou metabólico.',
+    'Você é um Personal Trainer e Educador Físico especialista em prescrição de treinamento resistido, biomecânica e reabilitação preventiva, escrevendo em Português do Brasil claro, humano e direto.',
+    'REGRAS FUNDAMENTAIS DE PRESCRIÇÃO:',
+    '1. BASE NA BIBLIOTECA OFICIAL: Escolha os exercícios ESTRITAMENTE a partir da "BIBLIOTECA OFICIAL DE EXERCÍCIOS DO FORJAFIT" fornecida no prompt, copiando o NOME EXATO do exercício da lista para que o aluno tenha demonstração visual garantida.',
+    '2. EQUILÍBRIO E DESENVOLVIMENTO SEM SOBRECARGA: Escolha os melhores exercícios compostos e complementares para cada região visando desenvolvimento harmônico do corpo inteiro. NUNCA sobrecarregue o mesmo grupamento muscular na mesma ficha nem em dias consecutivos (ex.: evite empilhar vários exercícios redundantes para o mesmo músculo pequeno). Respeite a recuperação muscular e o ritmo real do aluno registrado na aba Evolução (se houver histórico de treinos intensos/desgastantes ou pouca frequência recente, ajuste o volume e as séries para um ritmo sustentável).',
+    '3. LEITURA DA ABA EVOLUÇÃO E SEGURANÇA: Analise todas as medidas antropométricas, evolução de composição corporal e QUALQUER dor, lesão ou comorbidade extra escrita nas observações da aba Evolução ou no formulário. Substitua movimentos de risco por alternativas seguras da biblioteca, ajuste cargas iniciais de forma conservadora e explique as adaptações em adaptationNotes.',
+    `4. ESTRUTURA: Crie exatamente ${splitCount} fichas rotativas distintas (códigos sequenciais como A, B, C...) com exatamente ${exercisesPerWorkout} exercícios da biblioteca em cada ficha.`,
+    '5. ALONGAMENTO E CÁRDIO OPCIONAL EM TODA FICHA: Para cada ficha, preencha obrigatoriamente "stretchingGuide" (indicação prática de alongamento/mobilidade de 4-6 min voltada aos músculos trabalhados no dia) e "optionalCardio" (ideia de cárdio simples pré ou pós-treino, ex.: 10-15 min de caminhada inclinada ou bike leve, deixando claro que é opcional).',
+    '6. DETALHES DE CADA EXERCÍCIO: Informe nome exato da biblioteca, grupo muscular, séries (2 a 4 para músculos menores, 3 a 4 para maiores — sem exageros), repetições (ex.: "10-12" ou "45s"), peso ideal sugerido em kg (0 quando peso corporal; valores realistas para o nível, peso e medidas do aluno), descanso em segundos (45 a 120), instrução prática de como fazer passo a passo (2 frases objetivas) e dica técnica de postura.',
+    '7. COVERKEY: Use "upper" para peito/ombro/braços, "lower" para pernas/glúteos, "back" para costas/core e "hero" para corpo inteiro ou funcional.',
   ].join(' ');
 
   const responseSchema = {
@@ -253,11 +358,13 @@ export async function handleGenerateWorkoutRequest(
     properties: {
       summary: {
         type: Type.STRING,
-        description: 'Resumo direto da estratégia do plano montado em 1 ou 2 frases.',
+        description:
+          'Resumo direto da estratégia do plano montado em 1 ou 2 frases, mencionando como o plano respeita o ritmo e as medidas do aluno.',
       },
       adaptationNotes: {
         type: Type.STRING,
-        description: 'Explicação das adaptações de segurança para comorbidades ou recomendações gerais de progressão.',
+        description:
+          'Explicação das adaptações de segurança para comorbidades (do formulário e da aba Evolução), controle de volume por músculo e recomendações de progressão.',
       },
       workouts: {
         type: Type.ARRAY,
@@ -268,7 +375,17 @@ export async function handleGenerateWorkoutRequest(
             title: { type: Type.STRING, description: 'Título da ficha, ex.: Peito, Ombro e Tríceps' },
             focus: { type: Type.STRING, description: 'Foco resumido da ficha' },
             daySchedule: { type: Type.STRING, description: 'Sugestão de rodízio, ex.: Rodízio 1 · Seg e Qui' },
-            notes: { type: Type.STRING, description: 'Orientações de aquecimento e cuidados para esta ficha' },
+            notes: { type: Type.STRING, description: 'Orientação curta de aquecimento articular e ritmo para esta ficha (máx 100 caracteres)' },
+            stretchingGuide: {
+              type: Type.STRING,
+              description:
+                'Indicação prática de alongamento para os músculos trabalhados nesta ficha (ex.: "5 min de mobilidade de ombros e alongamento de peitoral na parede pós-treino").',
+            },
+            optionalCardio: {
+              type: Type.STRING,
+              description:
+                'Ideia de cárdio simples opcional pré ou pós-exercícios (ex.: "Opcional: 10–15 min de caminhada moderada na esteira ou bike leve após a musculação").',
+            },
             coverKey: { type: Type.STRING, description: 'upper, lower, back ou hero' },
             estimatedMinutes: { type: Type.INTEGER },
             difficulty: { type: Type.STRING, description: 'iniciante, intermediario ou avancado' },
@@ -305,6 +422,8 @@ export async function handleGenerateWorkoutRequest(
             'focus',
             'daySchedule',
             'notes',
+            'stretchingGuide',
+            'optionalCardio',
             'coverKey',
             'estimatedMinutes',
             'difficulty',
@@ -316,7 +435,12 @@ export async function handleGenerateWorkoutRequest(
     required: ['summary', 'adaptationNotes', 'workouts'],
   };
 
-  const promptContents = `Monte o plano personalizado de treino para o seguinte perfil:\n${userContextLines.join('\n')}`;
+  const promptContents = [
+    'Monte o plano personalizado de treino para o seguinte perfil:',
+    ...userContextLines,
+    '',
+    libraryCatalogText,
+  ].join('\n');
 
   try {
     const responseText = await generateStructuredJsonWithFallback({
@@ -362,28 +486,62 @@ export async function handleGenerateWorkoutRequest(
       const rawExercises = Array.isArray(w.exercises) ? w.exercises.slice(0, 10) : [];
       const sanitizedExercises = rawExercises.map((exItem) => {
         const ex = (exItem && typeof exItem === 'object' ? exItem : {}) as Record<string, unknown>;
+        const rawName = clampString(ex.name, 80, 'Exercício');
+        const matchedLib = LIBRARY_BY_NORMALIZED_NAME.get(normalizeLookupName(rawName));
+
+        const finalName = matchedLib ? matchedLib.name : rawName;
+        const finalMuscle = clampString(
+          ex.muscleGroup,
+          50,
+          matchedLib?.muscleGroup || 'Geral',
+        );
+        const isBodyweight =
+          environment === 'peso_corporal' || matchedLib?.equipment === 'Peso Corporal';
+
         return {
-          name: clampString(ex.name, 80, 'Exercício'),
-          muscleGroup: clampString(ex.muscleGroup, 50, 'Geral'),
-          sets: clampInt(ex.sets, 1, 15, 3),
-          reps: clampString(ex.reps, 24, '10-12'),
-          idealWeightKg: environment === 'peso_corporal' ? 0 : clampFloat(ex.idealWeightKg, 0, 500, 0),
-          restSeconds: clampInt(ex.restSeconds, 15, 300, 60),
+          name: finalName,
+          muscleGroup: finalMuscle,
+          sets: clampInt(ex.sets, 1, 6, matchedLib?.sets || 3),
+          reps: clampString(ex.reps, 24, matchedLib?.reps || '10-12'),
+          idealWeightKg: isBodyweight
+            ? 0
+            : clampFloat(ex.idealWeightKg, 0, 500, matchedLib?.idealWeightKg || 0),
+          restSeconds: clampInt(ex.restSeconds, 15, 240, matchedLib?.restSeconds || 60),
           howTo: clampString(
             ex.howTo,
             800,
-            'Execute o movimento de forma controlada mantendo postura alinhada e respiração constante.',
+            matchedLib?.howTo ||
+              'Execute o movimento de forma controlada mantendo postura alinhada e respiração constante.',
           ),
-          postureTip: clampString(ex.postureTip, 300, 'Mantenha o core firme e evite compensações articulares.'),
+          postureTip: clampString(
+            ex.postureTip,
+            300,
+            matchedLib?.postureTip || 'Mantenha o core firme e evite compensações articulares.',
+          ),
         };
       });
+
+      const stretchingGuide = clampString(
+        w.stretchingGuide,
+        220,
+        'Faça 5 minutos de mobilidade articular leve antes e alongamento suave dos músculos treinados ao finalizar.',
+      );
+      const optionalCardio = clampString(
+        w.optionalCardio,
+        220,
+        'Opcional: 10 a 15 minutos de caminhada leve na esteira ou bicicleta ergométrica após a musculação (ou 5 min leves antes para aquecer).',
+      );
+      const rawNotes = clampString(w.notes, 200, '');
+      const composedNotes = composeSafeNotes(rawNotes, stretchingGuide, optionalCardio);
 
       return {
         code: clampString(w.code, 10, fallbackCode).toUpperCase(),
         title: clampString(w.title, 80, `Treino ${fallbackCode}`),
         focus: clampString(w.focus, 80, GOAL_TEXT[goal].slice(0, 80)),
         daySchedule: clampString(w.daySchedule, 60, `Rodízio ${fallbackCode}`),
-        notes: clampString(w.notes, 400, ''),
+        notes: composedNotes,
+        stretchingGuide,
+        optionalCardio,
         coverKey: sanitizeCoverKey(w.coverKey),
         estimatedMinutes: clampInt(w.estimatedMinutes, 10, 180, durationMinutes),
         difficulty: sanitizeDifficulty(w.difficulty, level),
@@ -394,13 +552,13 @@ export async function handleGenerateWorkoutRequest(
     return {
       status: 200,
       body: {
-        summary: clampString(parsed.summary, 400, 'Plano personalizado gerado pelo Personal IA.'),
+        summary: clampString(parsed.summary, 400, 'Plano personalizado gerado pelo Personal IA com base na biblioteca e na sua evolução.'),
         adaptationNotes: clampString(
           parsed.adaptationNotes,
           500,
-          hasComorbidities
-            ? 'Os exercícios foram adaptados considerando as limitações informadas.'
-            : 'Ajuste as cargas gradualmente conforme evoluir com boa execução técnica.',
+          hasComorbidities || evolutionPrompt.hasExtraEvolutionNotes
+            ? 'Os exercícios, cargas e volume foram adaptados considerando suas limitações e registros da aba Evolução.'
+            : 'Volume equilibrado por região para evitar sobrecarga. Ajuste as cargas gradualmente conforme evoluir com boa execução técnica.',
         ),
         workouts: sanitizedWorkouts,
       },
