@@ -571,6 +571,95 @@ export async function deleteWorkoutPlan(uid: string, workoutId: string): Promise
   }
 }
 
+export interface ExerciseDraftInput {
+  name: string;
+  muscleGroup: string;
+  sets: number;
+  reps: string;
+  idealWeightKg: number;
+  restSeconds: number;
+  howTo: string;
+  postureTip: string;
+}
+
+export async function addExercisesToWorkoutPlan(
+  uid: string,
+  workoutId: string,
+  exercisesToAdd: ExerciseDraftInput[],
+  currentExerciseCount: number,
+): Promise<number> {
+  if (exercisesToAdd.length === 0) return 0;
+  const path = `users/${uid}/workouts/${workoutId}/exercises`;
+  const existing = await fetchWorkoutExercises(uid, workoutId);
+  const startOrder =
+    existing.length > 0
+      ? Math.max(...existing.map((e) => e.orderIndex ?? 0)) + 1
+      : Math.max(0, currentExerciseCount);
+  const maxAllowed = Math.max(0, 30 - existing.length);
+  const slice = exercisesToAdd.slice(0, maxAllowed);
+  if (slice.length === 0) return 0;
+
+  try {
+    const batch = writeBatch(db);
+    slice.forEach((ex, idx) => {
+      const id = makeDocId(`ex_${idx + 1}`);
+      batch.set(doc(db, 'users', uid, 'workouts', workoutId, 'exercises', id), {
+        ownerId: uid,
+        workoutId,
+        name: clampString(ex.name, BLUEPRINT_LIMITS.exerciseNameMax, 'Exercício'),
+        muscleGroup: clampString(ex.muscleGroup, BLUEPRINT_LIMITS.muscleGroupMax, 'Geral'),
+        sets: Math.round(clampNumber(ex.sets, 1, 15, 3)),
+        reps: clampString(ex.reps, BLUEPRINT_LIMITS.repsMax, '10-12'),
+        idealWeightKg: Number(clampNumber(ex.idealWeightKg, 0, 500, 0).toFixed(1)),
+        restSeconds: Math.round(clampNumber(ex.restSeconds, 15, 300, 60)),
+        howTo: clampString(
+          ex.howTo,
+          BLUEPRINT_LIMITS.howToMax,
+          'Execute o exercício com controle e amplitude segura.',
+        ),
+        postureTip: clampString(ex.postureTip, BLUEPRINT_LIMITS.postureTipMax, ''),
+        orderIndex: Math.min(50, startOrder + idx),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    const nextCount = Math.min(30, existing.length + slice.length);
+    batch.update(doc(db, 'users', uid, 'workouts', workoutId), {
+      exerciseCount: nextCount,
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+    return slice.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function createCustomWorkoutWithExercises(
+  uid: string,
+  planInput: {
+    title: string;
+    code: string;
+    focus: string;
+    daySchedule: string;
+    trainerName: string;
+    notes: string;
+    coverKey: WorkoutCoverKey;
+    estimatedMinutes: number;
+    difficulty: DifficultyLevel;
+    orderIndex: number;
+  },
+  exercisesToAdd: ExerciseDraftInput[],
+): Promise<string> {
+  const workoutId = await createWorkoutPlan(uid, planInput);
+  if (exercisesToAdd.length > 0) {
+    await addExercisesToWorkoutPlan(uid, workoutId, exercisesToAdd, 0);
+  }
+  return workoutId;
+}
+
 export async function saveWorkoutExercise(
   uid: string,
   workoutId: string,

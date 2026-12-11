@@ -10,10 +10,12 @@ import {
   ClipboardList,
   Dumbbell,
   Edit3,
+  Info,
   Loader2,
   Lock,
   Plus,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Utensils,
@@ -21,6 +23,8 @@ import {
 } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { NutritionSection } from './NutritionSection';
+import { ExerciseLibraryExplorer } from './ExerciseLibraryExplorer';
+import { ExerciseMediaViewer } from './ExerciseMediaViewer';
 import {
   DIFFICULTY_LABELS,
   type BodyMetric,
@@ -31,7 +35,8 @@ import {
   type WorkoutExercise,
   type WorkoutPlan,
 } from '../types/gym';
-import { EXERCISE_LIBRARY, type ExerciseTemplate } from '../data/starterProgram';
+import type { ExerciseTemplate } from '../data/starterProgram';
+import { EXPANDED_EXERCISE_LIBRARY } from '../data/exerciseLibrary';
 import {
   createWorkoutPlan,
   deleteWorkoutExercise,
@@ -107,13 +112,16 @@ export function PersonalTab({
   onProgramApplied,
   onGoToWorkouts,
 }: PersonalTabProps) {
-  const [activeSection, setActiveSection] = useState<'treinos' | 'nutricao'>('treinos');
+  const [activeSection, setActiveSection] = useState<'treinos' | 'biblioteca' | 'nutricao'>(
+    'treinos',
+  );
   const [justAppliedWorkout, setJustAppliedWorkout] = useState<boolean>(false);
   const [showAiWorkoutBuilder, setShowAiWorkoutBuilder] = useState<boolean>(workouts.length === 0);
 
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<string | null>(initialWorkoutId || null);
   const [exercises, setExercises] = useState<WorkoutExercise[]>([]);
   const [loadingExercises, setLoadingExercises] = useState(false);
+  const [previewExercise, setPreviewExercise] = useState<WorkoutExercise | null>(null);
 
   // AI Questionnaire state (buttons & selectors only, plus conditional comorbidities textarea)
   const [aiGoal, setAiGoal] = useState<string>(profile.goal || 'hipertrofia');
@@ -520,33 +528,49 @@ export function PersonalTab({
                 key={ex.id}
                 className="bg-white dark:bg-[#14171E] rounded-2xl border border-zinc-200/90 dark:border-zinc-800 p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
               >
-                <div className="space-y-2 flex-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                    <span className="font-mono font-semibold text-[#D94618]">
-                      {String(idx + 1).padStart(2, '0')}.
-                    </span>
-                    <span>{ex.muscleGroup}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono text-[#111317] dark:text-zinc-100 font-medium tabular-nums">
-                      {ex.sets}x{ex.reps}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono text-[#D94618] font-medium tabular-nums">
-                      Peso ideal: {ex.idealWeightKg > 0 ? `${ex.idealWeightKg} kg` : 'Corporal'}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">Descanso {ex.restSeconds}s</span>
+                <div className="flex items-start gap-3.5 flex-1 min-w-0">
+                  <ExerciseMediaViewer
+                    variant="thumbnail"
+                    exerciseName={ex.name}
+                    muscleGroup={ex.muscleGroup}
+                    onThumbnailClick={() => setPreviewExercise(ex)}
+                  />
+                  <div className="space-y-2 flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                      <span className="font-mono font-semibold text-[#D94618]">
+                        {String(idx + 1).padStart(2, '0')}.
+                      </span>
+                      <span>{ex.muscleGroup}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono text-[#111317] dark:text-zinc-100 font-medium tabular-nums">
+                        {ex.sets}x{ex.reps}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono text-[#D94618] font-medium tabular-nums">
+                        Peso ideal: {ex.idealWeightKg > 0 ? `${ex.idealWeightKg} kg` : 'Corporal'}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">Descanso {ex.restSeconds}s</span>
+                    </div>
+                    <h3 className="font-display text-base sm:text-lg font-semibold text-[#111317] dark:text-zinc-100">
+                      {ex.name}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">{ex.howTo}</p>
+                    {ex.postureTip && (
+                      <p className="text-xs text-teal-800 dark:text-teal-300">Dica técnica: {ex.postureTip}</p>
+                    )}
                   </div>
-                  <h3 className="font-display text-base sm:text-lg font-semibold text-[#111317] dark:text-zinc-100">
-                    {ex.name}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">{ex.howTo}</p>
-                  {ex.postureTip && (
-                    <p className="text-xs text-teal-800 dark:text-teal-300">Dica técnica: {ex.postureTip}</p>
-                  )}
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewExercise(ex)}
+                    className="min-h-[44px] px-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-medium text-[#111317] dark:text-zinc-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <BookOpen className="w-4 h-4 text-[#D94618]" />
+                    <span>Ver demo</span>
+                  </button>
                   <button
                     type="button"
                     aria-label={`Editar ${ex.name}`}
@@ -569,53 +593,48 @@ export function PersonalTab({
           </div>
         )}
 
-        {/* Exercise Library Picker Sheet / Modal */}
+        {/* Categorized Exercise Library Picker Sheet / Modal */}
         {showLibraryPicker && (
           <div
             className="fixed inset-0 z-50 bg-black/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
             onClick={() => setShowLibraryPicker(false)}
           >
             <div
-              className="w-full sm:max-w-lg bg-white dark:bg-[#14171E] border border-transparent dark:border-zinc-800 rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[85vh] flex flex-col pb-safe"
+              className="w-full sm:max-w-4xl bg-[#F6F7F8] dark:bg-[#0B0D11] border border-transparent dark:border-zinc-800 rounded-t-3xl sm:rounded-3xl max-h-[92dvh] flex flex-col overflow-hidden pb-safe"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-10 h-1.5 bg-zinc-300 dark:bg-zinc-700 rounded-full mx-auto mb-4 sm:hidden" />
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="font-display text-lg font-semibold text-[#111317] dark:text-zinc-100">
-                    Biblioteca de exercícios
+              <div className="px-4 sm:px-6 py-3.5 bg-white dark:bg-[#14171E] border-b border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-3 shrink-0">
+                <div className="min-w-0">
+                  <h3 className="font-display text-base sm:text-lg font-semibold text-[#111317] dark:text-zinc-100 truncate">
+                    Biblioteca de exercícios · Treino {selectedWorkout.code}
                   </h3>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Toque para preencher instruções, reps e peso ideal.
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                    Escolha classes e tipos para acrescentar um ou mais exercícios à ficha.
                   </p>
                 </div>
                 <button
                   type="button"
                   aria-label="Fechar biblioteca"
                   onClick={() => setShowLibraryPicker(false)}
-                  className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 flex items-center justify-center cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800 -mx-2 px-2">
-                {EXERCISE_LIBRARY.map((tpl) => (
-                  <button
-                    key={tpl.name}
-                    type="button"
-                    onClick={() => openCreateExercise(tpl)}
-                    className="w-full text-left py-3.5 px-2 hover:bg-zinc-50 dark:hover:bg-[#1B1F29] rounded-xl flex items-center justify-between gap-3 cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#111317] dark:text-zinc-100 truncate">{tpl.name}</p>
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
-                        {tpl.muscleGroup} · {tpl.sets}x{tpl.reps} ·{' '}
-                        {tpl.idealWeightKg > 0 ? `${tpl.idealWeightKg} kg` : 'Peso corporal'}
-                      </p>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" />
-                  </button>
-                ))}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                <ExerciseLibraryExplorer
+                  uid={uid}
+                  workouts={workouts}
+                  mode="picker"
+                  targetWorkout={selectedWorkout}
+                  onExercisesAdded={async (workoutId, _count, msg) => {
+                    setShowLibraryPicker(false);
+                    onProgramApplied(msg);
+                    await loadExercisesFor(workoutId);
+                  }}
+                  onQuickCustomizeSingle={(ex) => openCreateExercise(ex)}
+                  onClosePicker={() => setShowLibraryPicker(false)}
+                />
               </div>
             </div>
           </div>
@@ -773,6 +792,99 @@ export function PersonalTab({
             </div>
           </div>
         )}
+
+        {/* Exercise Visual Demonstration Modal */}
+        {previewExercise && (
+          <div
+            className="fixed inset-0 z-50 bg-black/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={() => setPreviewExercise(null)}
+          >
+            <div
+              className="w-full sm:max-w-lg bg-white dark:bg-[#14171E] border border-transparent dark:border-zinc-800 rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[88vh] overflow-y-auto pb-safe"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-10 h-1.5 bg-zinc-300 dark:bg-zinc-700 rounded-full mx-auto mb-4 sm:hidden" />
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div>
+                  <p className="text-xs font-medium text-[#D94618]">
+                    Demonstração visual · {previewExercise.muscleGroup}
+                  </p>
+                  <h3 className="font-display text-lg font-semibold text-[#111317] dark:text-zinc-100 mt-0.5">
+                    {previewExercise.name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Fechar demonstração"
+                  onClick={() => setPreviewExercise(null)}
+                  className="min-w-[42px] min-h-[42px] rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center text-zinc-700 dark:text-zinc-300 cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <ExerciseMediaViewer
+                variant="player"
+                exerciseName={previewExercise.name}
+                muscleGroup={previewExercise.muscleGroup}
+                className="mb-4"
+              />
+
+              <div className="grid grid-cols-3 gap-2.5 p-3.5 rounded-2xl bg-zinc-50 dark:bg-[#1B1F29] border border-zinc-200/80 dark:border-zinc-800 mb-4">
+                <div>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Prescrição</p>
+                  <p className="font-mono text-sm font-semibold text-[#111317] dark:text-zinc-100 tabular-nums mt-0.5">
+                    {previewExercise.sets} × {previewExercise.reps}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Peso ideal</p>
+                  <p className="font-mono text-sm font-semibold text-[#D94618] tabular-nums mt-0.5">
+                    {previewExercise.idealWeightKg > 0 ? `${previewExercise.idealWeightKg} kg` : 'Corporal'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Descanso</p>
+                  <p className="font-mono text-sm font-semibold text-[#111317] dark:text-zinc-100 tabular-nums mt-0.5">
+                    {previewExercise.restSeconds} seg
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#111317] dark:text-zinc-100 mb-1.5">
+                    <Info className="w-4 h-4 text-[#D94618]" />
+                    <span>Como fazer passo a passo</span>
+                  </div>
+                  <p className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                    {previewExercise.howTo}
+                  </p>
+                </div>
+
+                {previewExercise.postureTip && (
+                  <div className="p-3.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800/70">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-teal-900 dark:text-teal-200 mb-1">
+                      <ShieldCheck className="w-4 h-4 text-[#0D9488]" />
+                      <span>Dica de postura e segurança</span>
+                    </div>
+                    <p className="text-xs text-teal-900/90 dark:text-teal-200/90 leading-relaxed">
+                      {previewExercise.postureTip}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPreviewExercise(null)}
+                className="w-full min-h-[48px] mt-5 rounded-xl bg-[#111317] dark:bg-zinc-100 text-white dark:text-[#111317] text-sm font-medium hover:bg-[#1B1F26] dark:hover:bg-white cursor-pointer"
+              >
+                Fechar demonstração
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -796,12 +908,14 @@ export function PersonalTab({
               ? hasWorkouts
                 ? 'Modifique suas fichas ativas ou gere um novo plano de treino com IA.'
                 : 'Toque nas opções abaixo para a IA montar suas fichas rotativas com segurança.'
-              : 'Monte um cardápio prático baseado no Ministério da Saúde e em nutrição esportiva.'}
+              : activeSection === 'biblioteca'
+                ? 'Explore classes e tipos de exercícios para montar um novo treino ou acrescentar em fichas prontas.'
+                : 'Monte um cardápio prático baseado no Ministério da Saúde e em nutrição esportiva.'}
           </p>
         </div>
 
         {activeSection === 'treinos' && (
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {hasWorkouts && (
               <button
                 type="button"
@@ -828,27 +942,27 @@ export function PersonalTab({
         )}
       </div>
 
-      {/* Section Switcher: Treinos | Nutrição (always visible when user has workouts or anytime to explore) */}
+      {/* Section Switcher: Treinos | Biblioteca | Nutrição */}
       <div
         role="tablist"
         aria-label="Seções do Personal IA"
-        className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-zinc-100 dark:bg-[#14171E] border border-zinc-200/80 dark:border-zinc-800 max-w-xl"
+        className="grid grid-cols-3 gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-zinc-100 dark:bg-[#14171E] border border-zinc-200/80 dark:border-zinc-800 max-w-2xl"
       >
         <button
           type="button"
           role="tab"
           aria-selected={activeSection === 'treinos'}
           onClick={() => setActiveSection('treinos')}
-          className={`min-h-[46px] px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
+          className={`min-h-[46px] px-2.5 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
             activeSection === 'treinos'
               ? 'bg-white dark:bg-[#1E2330] text-[#111317] dark:text-white shadow-xs'
               : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-200'
           }`}
         >
-          <Dumbbell className={`w-4 h-4 ${activeSection === 'treinos' ? 'text-[#D94618]' : ''}`} />
+          <Dumbbell className={`w-4 h-4 shrink-0 ${activeSection === 'treinos' ? 'text-[#D94618]' : ''}`} />
           <span>Treinos</span>
           {hasWorkouts && (
-            <span className="text-[11px] font-mono text-zinc-400 dark:text-zinc-500 tabular-nums">
+            <span className="hidden sm:inline text-[11px] font-mono text-zinc-400 dark:text-zinc-500 tabular-nums">
               · {workouts.length}
             </span>
           )}
@@ -857,18 +971,36 @@ export function PersonalTab({
         <button
           type="button"
           role="tab"
+          aria-selected={activeSection === 'biblioteca'}
+          onClick={() => setActiveSection('biblioteca')}
+          className={`min-h-[46px] px-2.5 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeSection === 'biblioteca'
+              ? 'bg-white dark:bg-[#1E2330] text-[#111317] dark:text-white shadow-xs'
+              : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-200'
+          }`}
+        >
+          <BookOpen className={`w-4 h-4 shrink-0 ${activeSection === 'biblioteca' ? 'text-[#D94618]' : ''}`} />
+          <span>Biblioteca</span>
+          <span className="hidden sm:inline text-[11px] font-mono text-zinc-400 dark:text-zinc-500 tabular-nums">
+            · {EXPANDED_EXERCISE_LIBRARY.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
           aria-selected={activeSection === 'nutricao'}
           onClick={() => setActiveSection('nutricao')}
-          className={`min-h-[46px] px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
+          className={`min-h-[46px] px-2.5 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
             activeSection === 'nutricao'
               ? 'bg-white dark:bg-[#1E2330] text-[#111317] dark:text-white shadow-xs'
               : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111317] dark:hover:text-zinc-200'
           }`}
         >
           {Boolean(latestMetric?.weightKg && latestMetric?.heightCm) ? (
-            <Utensils className={`w-4 h-4 ${activeSection === 'nutricao' ? 'text-[#0D9488]' : ''}`} />
+            <Utensils className={`w-4 h-4 shrink-0 ${activeSection === 'nutricao' ? 'text-[#0D9488]' : ''}`} />
           ) : (
-            <Lock className={`w-4 h-4 ${activeSection === 'nutricao' ? 'text-[#D94618]' : 'text-zinc-400'}`} />
+            <Lock className={`w-4 h-4 shrink-0 ${activeSection === 'nutricao' ? 'text-[#D94618]' : 'text-zinc-400'}`} />
           )}
           <span>Nutrição</span>
         </button>
@@ -918,6 +1050,22 @@ export function PersonalTab({
           profile={profile}
           latestMetric={latestMetric}
           activeWorkoutsCount={workouts.length}
+        />
+      ) : activeSection === 'biblioteca' ? (
+        <ExerciseLibraryExplorer
+          uid={uid}
+          workouts={workouts}
+          mode="builder"
+          onWorkoutCreated={(workoutId, msg) => {
+            onProgramApplied(msg);
+            setSelectedWorkoutId(workoutId);
+            setActiveSection('treinos');
+          }}
+          onExercisesAdded={(workoutId, _count, msg) => {
+            onProgramApplied(msg);
+            setSelectedWorkoutId(workoutId);
+            setActiveSection('treinos');
+          }}
         />
       ) : (
         <>

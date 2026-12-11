@@ -38,6 +38,7 @@ import {
 } from '../lib/gymService';
 import { getCoverImage } from '../data/starterProgram';
 import { ResilientImage } from './ResilientImage';
+import { ExerciseMediaViewer } from './ExerciseMediaViewer';
 import { WorkoutStartOverlay } from './WorkoutStartOverlay';
 
 export interface LoggedWorkoutResult {
@@ -825,63 +826,71 @@ export function WorkoutRunnerSheet({
                         : 'bg-white dark:bg-[#14171E] border-zinc-200/90 dark:border-zinc-800'
                 }`}
               >
-                {/* Header + Status Text + Como fazer */}
+                {/* Header + Visual Thumbnail + Status Text + Como fazer */}
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                      <span
-                        className={`font-mono font-semibold ${
-                          isCompleted
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-[#D94618]'
-                        }`}
-                      >
-                        {String(index + 1).padStart(2, '0')}.
-                      </span>
-                      <span className="text-zinc-500 dark:text-zinc-400">
-                        {exercise.muscleGroup}
-                      </span>
-                      <span aria-hidden="true" className="text-zinc-400">
-                        ·
-                      </span>
-                      <span
-                        className={`font-semibold inline-flex items-center gap-1 ${
-                          isCompleted
-                            ? 'text-emerald-700 dark:text-emerald-300'
-                            : isActive
-                              ? 'text-[#D94618]'
-                              : isPaused
-                                ? 'text-amber-700 dark:text-amber-300'
-                                : 'text-zinc-500 dark:text-zinc-400'
-                        }`}
-                      >
-                        {isCompleted ? (
-                          <>
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Concluído
-                          </>
-                        ) : isActive ? (
-                          'Em execução'
-                        ) : isPaused ? (
-                          <>
-                            <Pause className="w-3 h-3" />
-                            Pausado ({doneCount}/{exercise.sets} séries)
-                          </>
-                        ) : (
-                          'Aguardando início'
-                        )}
-                      </span>
-                    </div>
+                  <div className="flex items-start gap-3 min-w-0">
+                    <ExerciseMediaViewer
+                      variant="thumbnail"
+                      exerciseName={exercise.name}
+                      muscleGroup={exercise.muscleGroup}
+                      onThumbnailClick={() => setGuideExercise(exercise)}
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                        <span
+                          className={`font-mono font-semibold ${
+                            isCompleted
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-[#D94618]'
+                          }`}
+                        >
+                          {String(index + 1).padStart(2, '0')}.
+                        </span>
+                        <span className="text-zinc-500 dark:text-zinc-400">
+                          {exercise.muscleGroup}
+                        </span>
+                        <span aria-hidden="true" className="text-zinc-400">
+                          ·
+                        </span>
+                        <span
+                          className={`font-semibold inline-flex items-center gap-1 ${
+                            isCompleted
+                              ? 'text-emerald-700 dark:text-emerald-300'
+                              : isActive
+                                ? 'text-[#D94618]'
+                                : isPaused
+                                  ? 'text-amber-700 dark:text-amber-300'
+                                  : 'text-zinc-500 dark:text-zinc-400'
+                          }`}
+                        >
+                          {isCompleted ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Concluído
+                            </>
+                          ) : isActive ? (
+                            'Em execução'
+                          ) : isPaused ? (
+                            <>
+                              <Pause className="w-3 h-3" />
+                              Pausado ({doneCount}/{exercise.sets} séries)
+                            </>
+                          ) : (
+                            'Aguardando início'
+                          )}
+                        </span>
+                      </div>
 
-                    <h2
-                      className={`font-display text-lg sm:text-xl font-semibold mt-1 ${
-                        isCompleted
-                          ? 'text-emerald-950 dark:text-emerald-100'
-                          : 'text-[#111317] dark:text-zinc-100'
-                      }`}
-                    >
-                      {exercise.name}
-                    </h2>
+                      <h2
+                        className={`font-display text-lg sm:text-xl font-semibold mt-1 leading-snug ${
+                          isCompleted
+                            ? 'text-emerald-950 dark:text-emerald-100'
+                            : 'text-[#111317] dark:text-zinc-100'
+                        }`}
+                      >
+                        {exercise.name}
+                      </h2>
+                    </div>
                   </div>
 
                   <button
@@ -1127,6 +1136,13 @@ export function WorkoutRunnerSheet({
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ExerciseMediaViewer
+              variant="player"
+              exerciseName={guideExercise.name}
+              muscleGroup={guideExercise.muscleGroup}
+              className="mb-4"
+            />
 
             <div className="grid grid-cols-3 gap-2.5 p-3.5 rounded-2xl bg-zinc-50 dark:bg-[#1B1F29] border border-zinc-200/80 dark:border-zinc-800 mb-4">
               <div>

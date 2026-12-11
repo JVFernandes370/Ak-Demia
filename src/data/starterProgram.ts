@@ -1,4 +1,5 @@
 import type { DifficultyLevel, WorkoutCoverKey } from '../types/gym';
+import { EXPANDED_EXERCISE_LIBRARY } from './exerciseLibrary';
 import heroGymImg from '../assets/images/hero_gym_training_1796766012646.jpg';
 import upperBodyImg from '../assets/images/workout_upper_body_1796766013615.jpg';
 import lowerBodyImg from '../assets/images/workout_lower_body_1796766015102.jpg';
@@ -181,72 +182,5 @@ export const STARTER_WORKOUTS: StarterWorkoutTemplate[] = [
   },
 ];
 
-export const EXERCISE_LIBRARY: ExerciseTemplate[] = [
-  ...STARTER_WORKOUTS.flatMap((w) => w.exercises),
-  {
-    name: 'Supino Inclinado com Halteres',
-    muscleGroup: 'Peitoral Superior',
-    sets: 4,
-    reps: '10-12',
-    idealWeightKg: 18,
-    restSeconds: 75,
-    howTo:
-      'Ajuste o banco a 30°. Desça os halteres ao lado do peitoral superior com cotovelos em ângulo de 45° em relação ao tronco e empurre suavemente para cima.',
-    postureTip: 'Mantenha os punhos neutros e pés firmes no chão.',
-  },
-  {
-    name: 'Elevação Lateral com Halteres',
-    muscleGroup: 'Ombro Lateral',
-    sets: 4,
-    reps: '12-15',
-    idealWeightKg: 8,
-    restSeconds: 60,
-    howTo:
-      'Em pé com leve flexão nos cotovelos, eleve os halteres lateralmente até a linha dos ombros e controle a descida sem encostar nas coxas.',
-    postureTip: 'Evite encolher o trapézio; conduza o movimento pelos cotovelos.',
-  },
-  {
-    name: 'Cadeira Extensora',
-    muscleGroup: 'Quadríceps',
-    sets: 3,
-    reps: '12-15',
-    idealWeightKg: 45,
-    restSeconds: 60,
-    howTo:
-      'Ajuste o encosto para que o eixo do aparelho alinhe com seus joelhos. Estenda totalmente as pernas segurando 1 segundo no topo e desça devagar.',
-    postureTip: 'Segure as alças laterais mantendo o quadril colado ao assento.',
-  },
-  {
-    name: 'Mesa Flexora',
-    muscleGroup: 'Posterior de Coxa',
-    sets: 3,
-    reps: '10-12',
-    idealWeightKg: 35,
-    restSeconds: 60,
-    howTo:
-      'Deite-se com o rolo posicionado logo acima dos calcanhares. Flexione os joelhos trazendo o apoio próximo aos glúteos e retorne com controle.',
-    postureTip: 'Pressione o quadril contra o banco para isolar os posteriores.',
-  },
-  {
-    name: 'Elevação Pélvica com Barra',
-    muscleGroup: 'Glúteos',
-    sets: 4,
-    reps: '10-12',
-    idealWeightKg: 60,
-    restSeconds: 90,
-    howTo:
-      'Apoie as escápulas no banco com a barra acolchoada sobre o quadril. Eleve o quadril até alinhar tronco e coxas, contraindo os glúteos por 1 segundo.',
-    postureTip: 'Queixo levemente recolhido ao peito e canelas verticais no topo.',
-  },
-  {
-    name: 'Prancha Isométrica',
-    muscleGroup: 'Abdômen e Core',
-    sets: 3,
-    reps: '45-60s',
-    idealWeightKg: 0,
-    restSeconds: 45,
-    howTo:
-      'Apoie os antebraços e pontas dos pés no colchonete formando uma linha reta dos ombros aos tornozelos. Mantenha respiração curta e abdômen firme.',
-    postureTip: 'Não deixe o quadril cair nem elevar demais; contraia glúteos e core.',
-  },
-];
+export const EXERCISE_LIBRARY: ExerciseTemplate[] = EXPANDED_EXERCISE_LIBRARY;
+
