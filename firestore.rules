@@ -36,12 +36,23 @@ service cloud.firestore {
       return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
 
+    function isValidHHMM(val) {
+      return val is string && val.size() == 5 && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
     function isValidSeasonId(val) {
       return val is string && val.size() == 7 && val.matches('^[0-9]{4}-S[12]$');
     }
 
     function isValidFriendCode(val) {
       return val is string && val.size() >= 6 && val.size() <= 12 && val.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidLatLng(lat, lng) {
+      return lat is number && lng is number &&
+        lat >= -90 && lat <= 90 &&
+        lng >= -180 && lng <= 180 &&
+        !(lat == 0 && lng == 0);
     }
 
     function friendshipDocId(uidA, uidB) {
@@ -62,6 +73,24 @@ service cloud.firestore {
     function hasParentWorkout(userId, workoutId) {
       return exists(/databases/$(database)/documents/users/$(userId)/workouts/$(workoutId)) &&
         get(/databases/$(database)/documents/users/$(userId)/workouts/$(workoutId)).data.ownerId == request.auth.uid;
+    }
+
+    function getRotisserie(rotisserieId) {
+      return get(/databases/$(database)/documents/rotisseries/$(rotisserieId)).data;
+    }
+
+    function getRotisserieAfter(rotisserieId) {
+      return getAfter(/databases/$(database)/documents/rotisseries/$(rotisserieId)).data;
+    }
+
+    function isRotisserieMember(rotisserieId) {
+      return exists(/databases/$(database)/documents/rotisseries/$(rotisserieId)) &&
+        request.auth.uid in getRotisserie(rotisserieId).memberIds;
+    }
+
+    function isRotisserieConfirmed(rotisserieId) {
+      return exists(/databases/$(database)/documents/rotisseries/$(rotisserieId)) &&
+        request.auth.uid in getRotisserie(rotisserieId).confirmedIds;
     }
 
     // --- Validation Blueprints ---
@@ -368,6 +397,334 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    // --- Rodízio Validation Blueprints ---
+    function isValidRotisserie(data) {
+      return data.keys().hasAll([
+          'creatorId', 'creatorName', 'title', 'locationName', 'address',
+          'latitude', 'longitude', 'scheduledAt', 'scheduledAtMs', 'dateKey',
+          'timezone', 'status', 'inviteToken', 'maxParticipants',
+          'memberIds', 'confirmedIds', 'checkedInIds', 'validCheckinsCount',
+          'pointsPerParticipant', 'rewardsDistributed', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'creatorId', 'creatorName', 'title', 'locationName', 'address', 'placeId',
+          'latitude', 'longitude', 'scheduledAt', 'scheduledAtMs', 'dateKey',
+          'timezone', 'status', 'inviteToken', 'maxParticipants',
+          'memberIds', 'confirmedIds', 'checkedInIds', 'validCheckinsCount',
+          'pointsPerParticipant', 'rewardsDistributed', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.creatorId) &&
+        data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 40 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        data.locationName is string && data.locationName.size() >= 2 && data.locationName.size() <= 120 &&
+        data.address is string && data.address.size() >= 2 && data.address.size() <= 240 &&
+        (!('placeId' in data) || (data.placeId is string && data.placeId.size() <= 180)) &&
+        isValidLatLng(data.latitude, data.longitude) &&
+        data.scheduledAt is timestamp &&
+        data.scheduledAtMs is int && data.scheduledAtMs > 1700000000000 &&
+        isValidDateKey(data.dateKey) &&
+        data.timezone is string && data.timezone.size() >= 3 && data.timezone.size() <= 64 &&
+        data.status in ['scheduled', 'confirmed', 'in_progress', 'completed', 'cancelled'] &&
+        data.inviteToken is string && data.inviteToken.size() >= 16 && data.inviteToken.size() <= 64 &&
+        data.inviteToken.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.maxParticipants == 6 &&
+        data.memberIds is list && data.memberIds.size() >= 1 && data.memberIds.size() <= 24 &&
+        data.creatorId in data.memberIds &&
+        data.confirmedIds is list && data.confirmedIds.size() >= 1 && data.confirmedIds.size() <= 6 &&
+        data.creatorId in data.confirmedIds &&
+        data.checkedInIds is list && data.checkedInIds.size() <= 6 &&
+        data.validCheckinsCount is int && data.validCheckinsCount == data.checkedInIds.size() &&
+        data.pointsPerParticipant is int && data.pointsPerParticipant >= 0 && data.pointsPerParticipant <= 6 &&
+        data.rewardsDistributed is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRotisserieMember(data, rotisserieId, memberUid) {
+      return data.keys().hasAll([
+          'rotisserieId', 'userId', 'displayName', 'avatarUrl', 'role',
+          'invitationStatus', 'invitedVia', 'checkedIn', 'checkedInAtMs',
+          'joinedAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'rotisserieId', 'userId', 'displayName', 'avatarUrl', 'role',
+          'invitationStatus', 'invitedVia', 'checkedIn', 'checkedInAtMs',
+          'joinedAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.rotisserieId == rotisserieId && isValidId(data.rotisserieId) &&
+        data.userId == memberUid && isValidId(data.userId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        data.avatarUrl is string && data.avatarUrl.size() <= 500 &&
+        data.role in ['creator', 'guest'] &&
+        data.invitationStatus in ['pending', 'accepted', 'declined', 'left'] &&
+        data.invitedVia in ['app', 'link'] &&
+        data.checkedIn is bool &&
+        data.checkedInAtMs is int && data.checkedInAtMs >= 0 &&
+        data.joinedAtMs is int && data.joinedAtMs >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRotisserieInvite(data) {
+      return data.keys().hasAll([
+          'rotisserieId', 'creatorId', 'creatorName', 'title', 'locationName',
+          'address', 'latitude', 'longitude', 'scheduledAtMs', 'dateKey',
+          'timezone', 'status', 'confirmedCount', 'maxParticipants', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'rotisserieId', 'creatorId', 'creatorName', 'title', 'locationName',
+          'address', 'latitude', 'longitude', 'scheduledAtMs', 'dateKey',
+          'timezone', 'status', 'confirmedCount', 'maxParticipants', 'updatedAt'
+        ]) &&
+        isValidId(data.rotisserieId) &&
+        isValidId(data.creatorId) &&
+        data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 40 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        data.locationName is string && data.locationName.size() >= 2 && data.locationName.size() <= 120 &&
+        data.address is string && data.address.size() >= 2 && data.address.size() <= 240 &&
+        isValidLatLng(data.latitude, data.longitude) &&
+        data.scheduledAtMs is int && data.scheduledAtMs > 1700000000000 &&
+        isValidDateKey(data.dateKey) &&
+        data.timezone is string && data.timezone.size() >= 3 && data.timezone.size() <= 64 &&
+        data.status in ['scheduled', 'confirmed', 'in_progress', 'completed', 'cancelled'] &&
+        data.confirmedCount is int && data.confirmedCount >= 1 && data.confirmedCount <= 6 &&
+        data.maxParticipants == 6 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRotisserieCheckin(data, checkinId) {
+      return data.keys().hasAll([
+          'rotisserieId', 'userId', 'checkedAt', 'latitude', 'longitude',
+          'accuracyMeters', 'distanceFromLocation', 'validationStatus'
+        ]) &&
+        data.keys().hasOnly([
+          'rotisserieId', 'userId', 'checkedAt', 'latitude', 'longitude',
+          'accuracyMeters', 'distanceFromLocation', 'validationStatus'
+        ]) &&
+        isValidId(data.rotisserieId) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        checkinId == data.rotisserieId + '_' + request.auth.uid &&
+        data.checkedAt is timestamp &&
+        isValidLatLng(data.latitude, data.longitude) &&
+        data.accuracyMeters is number && data.accuracyMeters >= 0 && data.accuracyMeters <= 250 &&
+        data.distanceFromLocation is number && data.distanceFromLocation >= 0 && data.distanceFromLocation <= 100 &&
+        data.validationStatus == 'approved';
+    }
+
+    function isValidRotisserieReward(data, rewardId) {
+      return data.keys().hasAll([
+          'rotisserieId', 'userId', 'eventTitle', 'eventDateKey',
+          'validParticipantsCount', 'points', 'viewerIds', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'rotisserieId', 'userId', 'eventTitle', 'eventDateKey',
+          'validParticipantsCount', 'points', 'viewerIds', 'createdAt'
+        ]) &&
+        isValidId(data.rotisserieId) &&
+        isValidId(data.userId) &&
+        rewardId == data.rotisserieId + '_' + data.userId &&
+        data.eventTitle is string && data.eventTitle.size() >= 2 && data.eventTitle.size() <= 80 &&
+        isValidDateKey(data.eventDateKey) &&
+        data.validParticipantsCount is int && data.validParticipantsCount >= 2 && data.validParticipantsCount <= 6 &&
+        data.points is int && data.points == data.validParticipantsCount &&
+        data.viewerIds is list && data.viewerIds.size() >= 1 && data.viewerIds.size() <= 24 &&
+        data.userId in data.viewerIds &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRotisserieDailyClaim(data, claimId) {
+      return data.keys().hasAll(['userId', 'dateKey', 'rotisserieId', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'dateKey', 'rotisserieId', 'createdAt']) &&
+        isValidId(data.userId) &&
+        isValidDateKey(data.dateKey) &&
+        isValidId(data.rotisserieId) &&
+        claimId == data.userId + '_' + data.dateKey &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRotisserieNotification(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'actorId', 'rotisserieId', 'type', 'title', 'body', 'read', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'actorId', 'rotisserieId', 'type', 'category', 'eventKey',
+          'tone', 'templateId', 'dedupeKey', 'deepLink', 'isTransactional',
+          'deferredUntilMs', 'title', 'body', 'read', 'createdAt'
+        ]) &&
+        isValidId(data.userId) && data.userId == userId &&
+        isValidId(data.actorId) &&
+        isValidId(data.rotisserieId) &&
+        data.type in [
+          'invite', 'accepted', 'declined', 'time_changed', 'location_changed',
+          'cancelled', 'reminder', 'reward', 'referral_reward',
+          'workout_reminder', 'workout_unfinished', 'inactivity',
+          'friend_activity', 'foguinho_achievement', 'referral_nudge',
+          'rodizio_checkin_open', 'mission', 'news'
+        ] &&
+        (!('category' in data) || data.category in [
+          'workout_reminder', 'workout_unfinished', 'inactivity',
+          'friend_activity', 'foguinho_achievement', 'rodizio',
+          'referral', 'missions', 'news'
+        ]) &&
+        (!('eventKey' in data) || (data.eventKey is string && data.eventKey.size() >= 2 && data.eventKey.size() <= 60)) &&
+        (!('tone' in data) || data.tone in ['ironico', 'motivacional', 'divertido']) &&
+        (!('templateId' in data) || (data.templateId is string && data.templateId.size() >= 1 && data.templateId.size() <= 80)) &&
+        (!('dedupeKey' in data) || (data.dedupeKey is string && data.dedupeKey.size() >= 1 && data.dedupeKey.size() <= 100)) &&
+        (!('deepLink' in data) || (data.deepLink is string && data.deepLink.size() <= 140)) &&
+        (!('isTransactional' in data) || data.isTransactional is bool) &&
+        (!('deferredUntilMs' in data) || (data.deferredUntilMs is int && data.deferredUntilMs >= 0)) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 300 &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNotificationSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'personality', 'workoutRemindersEnabled', 'friendActivitiesEnabled',
+          'rodizioEnabled', 'foguinhoAchievementsEnabled', 'missionsChallengesEnabled',
+          'appNewsEnabled', 'pushEnabled', 'quietHoursEnabled', 'quietHoursStart',
+          'quietHoursEnd', 'preferredWorkoutTime', 'restDays', 'unfinishedIntervalMinutes',
+          'timezone', 'recentTemplateIds', 'recentDedupeKeys', 'dailyBehavioralDateKey',
+          'dailyBehavioralCount', 'lastReturnDateKey', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'personality', 'workoutRemindersEnabled', 'friendActivitiesEnabled',
+          'rodizioEnabled', 'foguinhoAchievementsEnabled', 'missionsChallengesEnabled',
+          'appNewsEnabled', 'pushEnabled', 'quietHoursEnabled', 'quietHoursStart',
+          'quietHoursEnd', 'preferredWorkoutTime', 'restDays', 'unfinishedIntervalMinutes',
+          'timezone', 'recentTemplateIds', 'recentDedupeKeys', 'dailyBehavioralDateKey',
+          'dailyBehavioralCount', 'lastReturnDateKey', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.personality in ['ironico', 'equilibrado', 'motivacional'] &&
+        data.workoutRemindersEnabled is bool &&
+        data.friendActivitiesEnabled is bool &&
+        data.rodizioEnabled is bool &&
+        data.foguinhoAchievementsEnabled is bool &&
+        data.missionsChallengesEnabled is bool &&
+        data.appNewsEnabled is bool &&
+        data.pushEnabled is bool &&
+        data.quietHoursEnabled is bool &&
+        isValidHHMM(data.quietHoursStart) &&
+        isValidHHMM(data.quietHoursEnd) &&
+        isValidHHMM(data.preferredWorkoutTime) &&
+        data.restDays is list && data.restDays.size() <= 7 &&
+        (data.restDays.size() == 0 || (data.restDays[0] is int && data.restDays[0] >= 0 && data.restDays[0] <= 6)) &&
+        data.unfinishedIntervalMinutes is int && data.unfinishedIntervalMinutes >= 15 && data.unfinishedIntervalMinutes <= 240 &&
+        data.timezone is string && data.timezone.size() >= 3 && data.timezone.size() <= 64 &&
+        data.recentTemplateIds is list && data.recentTemplateIds.size() <= 20 &&
+        (data.recentTemplateIds.size() == 0 || (data.recentTemplateIds[0] is string && data.recentTemplateIds[0].size() >= 1 && data.recentTemplateIds[0].size() <= 80)) &&
+        data.recentDedupeKeys is list && data.recentDedupeKeys.size() <= 40 &&
+        (data.recentDedupeKeys.size() == 0 || (data.recentDedupeKeys[0] is string && data.recentDedupeKeys[0].size() >= 1 && data.recentDedupeKeys[0].size() <= 100)) &&
+        (data.dailyBehavioralDateKey == '' || isValidDateKey(data.dailyBehavioralDateKey)) &&
+        data.dailyBehavioralCount is int && data.dailyBehavioralCount >= 0 && data.dailyBehavioralCount <= 10 &&
+        (data.lastReturnDateKey == '' || isValidDateKey(data.lastReturnDateKey)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationTemplate(data, userId, templateId) {
+      return data.keys().hasAll([
+          'ownerId', 'templateId', 'category', 'eventKey', 'style',
+          'title', 'body', 'variables', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'templateId', 'category', 'eventKey', 'style',
+          'title', 'body', 'variables', 'active', 'campaignTag',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        isValidId(data.templateId) && data.templateId == templateId &&
+        data.category in [
+          'workout_reminder', 'workout_unfinished', 'inactivity',
+          'friend_activity', 'foguinho_achievement', 'rodizio',
+          'referral', 'missions', 'news'
+        ] &&
+        data.eventKey is string && data.eventKey.size() >= 2 && data.eventKey.size() <= 60 &&
+        data.style in ['ironico', 'motivacional', 'divertido'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 300 &&
+        data.variables is list && data.variables.size() <= 10 &&
+        (data.variables.size() == 0 || (data.variables[0] is string && data.variables[0].size() >= 1 && data.variables[0].size() <= 24)) &&
+        data.active is bool &&
+        (!('campaignTag' in data) || (data.campaignTag is string && data.campaignTag.size() <= 40)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserFeedback(data, userId) {
+      return data.keys().hasAll(['ownerId', 'category', 'rating', 'message', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'category', 'rating', 'message', 'createdAt']) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.category in ['sugestao', 'elogio', 'bug', 'outro'] &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 1000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRotisserieAuditLog(data) {
+      return data.keys().hasAll(['rotisserieId', 'actorId', 'action', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['rotisserieId', 'actorId', 'action', 'summary', 'createdAt']) &&
+        isValidId(data.rotisserieId) &&
+        isValidId(data.actorId) && data.actorId == request.auth.uid &&
+        data.action in ['create', 'update', 'cancel', 'invite', 'accept', 'decline', 'leave', 'checkin_approved', 'checkin_rejected', 'finalize', 'reward'] &&
+        data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 240 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Indique e Ganhe (Referral) Validation Blueprints ---
+    function isValidReferralCode(data, code) {
+      return data.keys().hasAll(['code', 'ownerId', 'ownerName', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'ownerId', 'ownerName', 'active', 'createdAt', 'updatedAt']) &&
+        data.code is string && data.code == code && isValidFriendCode(data.code) &&
+        isValidId(data.ownerId) &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 40 &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReferral(data, referredUserId) {
+      return data.keys().hasAll([
+          'referrerId', 'referrerName', 'referredUserId', 'referredName',
+          'referralCode', 'status', 'createdAt', 'convertedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'referrerId', 'referrerName', 'referredUserId', 'referredName',
+          'referralCode', 'status', 'createdAt', 'convertedAt'
+        ]) &&
+        isValidId(data.referrerId) &&
+        data.referrerName is string && data.referrerName.size() >= 1 && data.referrerName.size() <= 40 &&
+        isValidId(data.referredUserId) && data.referredUserId == referredUserId &&
+        data.referredName is string && data.referredName.size() >= 1 && data.referredName.size() <= 40 &&
+        data.referrerId != data.referredUserId &&
+        isValidFriendCode(data.referralCode) &&
+        data.status in ['completed', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.convertedAt is timestamp;
+    }
+
+    function isValidReferralReward(data, rewardId) {
+      return data.keys().hasAll([
+          'referralId', 'userId', 'referredUserId', 'referredName',
+          'points', 'origin', 'dateKey', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'referralId', 'userId', 'referredUserId', 'referredName',
+          'points', 'origin', 'dateKey', 'createdAt'
+        ]) &&
+        isValidId(data.referralId) && rewardId == data.referralId &&
+        isValidId(data.userId) &&
+        isValidId(data.referredUserId) && data.referredUserId == data.referralId &&
+        data.userId != data.referredUserId &&
+        data.referredName is string && data.referredName.size() >= 1 && data.referredName.size() <= 40 &&
+        data.points is int && data.points == 1 &&
+        data.origin == 'Indicação de novo usuário' &&
+        isValidDateKey(data.dateKey) &&
+        data.createdAt is timestamp;
+    }
+
     // --- Collection: /athleteProfiles/{userId} (Social Athlete Card, Zero PII) ---
     match /athleteProfiles/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (
@@ -483,6 +840,408 @@ service cloud.firestore {
         hasParentUser(request.auth.uid);
     }
 
+    // --- Collection: /rotisseries/{rotisserieId} (Rodízio Group Workouts) ---
+    match /rotisseries/{rotisserieId} {
+      allow get: if isSignedIn() && isValidId(rotisserieId) &&
+        resource != null && request.auth.uid in resource.data.memberIds;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberIds;
+
+      allow create: if isVerified() &&
+        isValidId(rotisserieId) &&
+        isValidRotisserie(incoming()) &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().status == 'scheduled' &&
+        incoming().confirmedIds.size() == 1 &&
+        incoming().confirmedIds[0] == request.auth.uid &&
+        incoming().checkedInIds.size() == 0 &&
+        incoming().validCheckinsCount == 0 &&
+        incoming().pointsPerParticipant == 0 &&
+        incoming().rewardsDistributed == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        hasParentUser(request.auth.uid);
+
+      allow update: if isVerified() &&
+        isValidId(rotisserieId) &&
+        isValidRotisserie(incoming()) &&
+        incoming().creatorId == existing().creatorId &&
+        incoming().creatorName == existing().creatorName &&
+        incoming().inviteToken == existing().inviteToken &&
+        incoming().maxParticipants == existing().maxParticipants &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Creator edits event details before start
+          (
+            request.auth.uid == existing().creatorId &&
+            existing().status in ['scheduled', 'confirmed'] &&
+            request.time < existing().scheduledAt &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'locationName', 'address', 'placeId',
+              'latitude', 'longitude', 'scheduledAt', 'scheduledAtMs',
+              'dateKey', 'timezone', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Creator invites additional friends before start
+          (
+            request.auth.uid == existing().creatorId &&
+            existing().status in ['scheduled', 'confirmed'] &&
+            request.time < existing().scheduledAt &&
+            incoming().confirmedIds == existing().confirmedIds &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+          ) ||
+          // Action 3: Creator cancels event before completion
+          (
+            request.auth.uid == existing().creatorId &&
+            existing().status in ['scheduled', 'confirmed', 'in_progress'] &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          // Action 4: Guest accepts invite (app or link) within slot cap (<= 6) before start
+          (
+            request.auth.uid != existing().creatorId &&
+            existing().status in ['scheduled', 'confirmed'] &&
+            request.time < existing().scheduledAt &&
+            !(request.auth.uid in existing().confirmedIds) &&
+            request.auth.uid in incoming().confirmedIds &&
+            request.auth.uid in incoming().memberIds &&
+            incoming().confirmedIds.size() == existing().confirmedIds.size() + 1 &&
+            incoming().confirmedIds.size() <= 6 &&
+            incoming().status == 'confirmed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'confirmedIds', 'status', 'updatedAt'])
+          ) ||
+          // Action 5: Confirmed guest leaves before start
+          (
+            request.auth.uid != existing().creatorId &&
+            existing().status in ['scheduled', 'confirmed'] &&
+            request.time < existing().scheduledAt &&
+            request.auth.uid in existing().confirmedIds &&
+            !(request.auth.uid in incoming().confirmedIds) &&
+            incoming().confirmedIds.size() == existing().confirmedIds.size() - 1 &&
+            incoming().status == (incoming().confirmedIds.size() >= 2 ? 'confirmed' : 'scheduled') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'confirmedIds', 'status', 'updatedAt'])
+          ) ||
+          // Action 5b: Pending guest declines invite before start
+          (
+            request.auth.uid != existing().creatorId &&
+            existing().status in ['scheduled', 'confirmed'] &&
+            !(request.auth.uid in existing().confirmedIds) &&
+            request.auth.uid in existing().memberIds &&
+            !(request.auth.uid in incoming().memberIds) &&
+            incoming().memberIds.size() == existing().memberIds.size() - 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+          ) ||
+          // Action 6: Confirmed participant completes GPS check-in within [-15m, +30m]
+          (
+            request.auth.uid in existing().confirmedIds &&
+            existing().status in ['scheduled', 'confirmed', 'in_progress'] &&
+            request.time >= existing().scheduledAt - duration.value(15, 'm') &&
+            request.time <= existing().scheduledAt + duration.value(30, 'm') &&
+            !(request.auth.uid in existing().checkedInIds) &&
+            request.auth.uid in incoming().checkedInIds &&
+            incoming().checkedInIds.size() == existing().checkedInIds.size() + 1 &&
+            incoming().validCheckinsCount == existing().validCheckinsCount + 1 &&
+            incoming().status == 'in_progress' &&
+            existsAfter(/databases/$(database)/documents/rotisserieCheckins/$(rotisserieId + '_' + request.auth.uid)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['checkedInIds', 'validCheckinsCount', 'status', 'updatedAt'])
+          ) ||
+          // Action 7: Finalize event & compute authoritative Foguinho points
+          (
+            request.auth.uid in existing().confirmedIds &&
+            existing().status in ['scheduled', 'confirmed', 'in_progress'] &&
+            existing().rewardsDistributed == false &&
+            incoming().status == 'completed' &&
+            incoming().rewardsDistributed == true &&
+            incoming().pointsPerParticipant == (existing().validCheckinsCount >= 2 ? existing().validCheckinsCount : 0) &&
+            (
+              request.time > existing().scheduledAt + duration.value(30, 'm') ||
+              (request.time >= existing().scheduledAt && existing().validCheckinsCount >= 2 && existing().validCheckinsCount == existing().confirmedIds.size())
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'pointsPerParticipant', 'rewardsDistributed', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      // --- Subcollection: /rotisseries/{rotisserieId}/members/{memberUid} ---
+      match /members/{memberUid} {
+        allow get: if isSignedIn() && isValidId(rotisserieId) && isValidId(memberUid) &&
+          (isRotisserieMember(rotisserieId) || memberUid == request.auth.uid);
+        allow list: if isSignedIn() && isValidId(rotisserieId) &&
+          isRotisserieMember(rotisserieId);
+
+        allow create: if isVerified() &&
+          isValidId(rotisserieId) &&
+          isValidId(memberUid) &&
+          isValidRotisserieMember(incoming(), rotisserieId, memberUid) &&
+          incoming().checkedIn == false &&
+          incoming().checkedInAtMs == 0 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            // Creator creates own accepted member row or pending friend invite rows
+            (
+              getRotisserieAfter(rotisserieId).creatorId == request.auth.uid && (
+                (memberUid == request.auth.uid && incoming().role == 'creator' && incoming().invitationStatus == 'accepted') ||
+                (memberUid != request.auth.uid && incoming().role == 'guest' && incoming().invitationStatus == 'pending' && isFriendWith(memberUid))
+              )
+            ) ||
+            // Guest joins via invite link (self-row only)
+            (
+              memberUid == request.auth.uid &&
+              incoming().role == 'guest' &&
+              incoming().invitationStatus == 'accepted' &&
+              incoming().invitedVia == 'link' &&
+              request.auth.uid in getRotisserieAfter(rotisserieId).confirmedIds
+            )
+          );
+
+        allow update: if isVerified() &&
+          isValidId(rotisserieId) &&
+          isValidId(memberUid) &&
+          isValidRotisserieMember(incoming(), rotisserieId, memberUid) &&
+          memberUid == request.auth.uid &&
+          incoming().rotisserieId == existing().rotisserieId &&
+          incoming().userId == existing().userId &&
+          incoming().role == existing().role &&
+          incoming().invitedVia == existing().invitedVia &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            // Action 1: Guest accepts or declines pending invite, or leaves before start
+            (
+              existing().role == 'guest' &&
+              existing().checkedIn == false &&
+              incoming().checkedIn == false &&
+              incoming().checkedInAtMs == 0 &&
+              (
+                (existing().invitationStatus == 'pending' && incoming().invitationStatus in ['accepted', 'declined']) ||
+                (existing().invitationStatus == 'accepted' && incoming().invitationStatus == 'left') ||
+                (existing().invitationStatus in ['declined', 'left'] && incoming().invitationStatus == 'accepted')
+              ) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['invitationStatus', 'displayName', 'avatarUrl', 'joinedAtMs', 'updatedAt'])
+            ) ||
+            // Action 2: Mark checkedIn after GPS check-in record is written atomically
+            (
+              existing().invitationStatus == 'accepted' &&
+              existing().checkedIn == false &&
+              incoming().checkedIn == true &&
+              incoming().checkedInAtMs > 0 &&
+              existsAfter(/databases/$(database)/documents/rotisserieCheckins/$(rotisserieId + '_' + request.auth.uid)) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['checkedIn', 'checkedInAtMs', 'updatedAt'])
+            )
+          );
+
+        allow delete: if false;
+      }
+    }
+
+    // --- Collection: /rotisserieInvites/{inviteToken} (Secure Invite Link Lookup) ---
+    match /rotisserieInvites/{inviteToken} {
+      // Only direct token lookup is permitted; listing all invite links is strictly forbidden
+      allow get: if isSignedIn() && isValidId(inviteToken) && inviteToken.size() >= 16;
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidId(inviteToken) &&
+        inviteToken.size() >= 16 &&
+        isValidRotisserieInvite(incoming()) &&
+        incoming().creatorId == request.auth.uid &&
+        getRotisserieAfter(incoming().rotisserieId).inviteToken == inviteToken &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(inviteToken) &&
+        inviteToken.size() >= 16 &&
+        isValidRotisserieInvite(incoming()) &&
+        incoming().rotisserieId == existing().rotisserieId &&
+        incoming().creatorId == existing().creatorId &&
+        incoming().creatorName == existing().creatorName &&
+        incoming().maxParticipants == existing().maxParticipants &&
+        incoming().updatedAt == request.time && (
+          // Creator updates details or cancels
+          (
+            request.auth.uid == existing().creatorId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'locationName', 'address', 'latitude', 'longitude',
+              'scheduledAtMs', 'dateKey', 'timezone', 'status', 'confirmedCount', 'updatedAt'
+            ])
+          ) ||
+          // Participant syncs confirmedCount / status during accept, leave, check-in or finalize
+          (
+            request.auth.uid in getRotisserieAfter(existing().rotisserieId).memberIds &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'confirmedCount', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // --- Collection: /rotisserieCheckins/{checkinId} (Private GPS Coordinates, Owner-Only) ---
+    match /rotisserieCheckins/{checkinId} {
+      allow get: if isSignedIn() && isValidId(checkinId) && (
+        resource == null || resource.data.userId == request.auth.uid
+      );
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(checkinId) &&
+        isValidRotisserieCheckin(incoming(), checkinId) &&
+        incoming().checkedAt == request.time &&
+        isRotisserieConfirmed(incoming().rotisserieId) &&
+        getRotisserie(incoming().rotisserieId).status in ['scheduled', 'confirmed', 'in_progress'] &&
+        request.time >= getRotisserie(incoming().rotisserieId).scheduledAt - duration.value(15, 'm') &&
+        request.time <= getRotisserie(incoming().rotisserieId).scheduledAt + duration.value(30, 'm');
+
+      // Immutable GPS check-in record
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // --- Collection: /rotisserieDailyClaims/{claimId} (Max 1 Scored Rodízio Per Day) ---
+    match /rotisserieDailyClaims/{claimId} {
+      allow get: if isSignedIn() && isValidId(claimId) && (
+        resource == null || resource.data.userId == request.auth.uid
+      );
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(claimId) &&
+        isValidRotisserieDailyClaim(incoming(), claimId) &&
+        incoming().createdAt == request.time &&
+        isRotisserieConfirmed(incoming().rotisserieId) &&
+        getRotisserie(incoming().rotisserieId).status == 'completed' &&
+        getRotisserie(incoming().rotisserieId).validCheckinsCount >= 2 &&
+        incoming().userId in getRotisserie(incoming().rotisserieId).checkedInIds &&
+        incoming().dateKey == getRotisserie(incoming().rotisserieId).dateKey;
+
+      // Immutable daily claim lock
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // --- Collection: /rotisserieRewards/{rewardId} (Immutable Foguinho Rewards) ---
+    match /rotisserieRewards/{rewardId} {
+      allow get: if isSignedIn() && isValidId(rewardId) &&
+        resource != null && request.auth.uid in resource.data.viewerIds;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.viewerIds;
+
+      allow create: if isVerified() &&
+        isValidId(rewardId) &&
+        isValidRotisserieReward(incoming(), rewardId) &&
+        incoming().createdAt == request.time &&
+        isRotisserieConfirmed(incoming().rotisserieId) &&
+        getRotisserie(incoming().rotisserieId).status == 'completed' &&
+        getRotisserie(incoming().rotisserieId).validCheckinsCount >= 2 &&
+        incoming().userId in getRotisserie(incoming().rotisserieId).checkedInIds &&
+        incoming().points == getRotisserie(incoming().rotisserieId).validCheckinsCount &&
+        incoming().eventDateKey == getRotisserie(incoming().rotisserieId).dateKey &&
+        existsAfter(/databases/$(database)/documents/rotisserieDailyClaims/$(incoming().userId + '_' + incoming().eventDateKey)) &&
+        getAfter(/databases/$(database)/documents/rotisserieDailyClaims/$(incoming().userId + '_' + incoming().eventDateKey)).data.rotisserieId == incoming().rotisserieId;
+
+      // Immutable Foguinho reward ledger
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // --- Collection: /rotisserieAuditLogs/{auditId} (Immutable Event Audit Trail) ---
+    match /rotisserieAuditLogs/{auditId} {
+      allow get: if isSignedIn() && isValidId(auditId) &&
+        resource != null && resource.data.actorId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.actorId == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(auditId) &&
+        isValidRotisserieAuditLog(incoming()) &&
+        incoming().createdAt == request.time &&
+        hasParentUser(request.auth.uid);
+
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // --- Collection: /referralCodes/{code} (Unique Referral Code per Athlete, Zero PII) ---
+    match /referralCodes/{code} {
+      allow get: if isSignedIn() && isValidId(code) && isValidFriendCode(code);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(code) &&
+        isValidFriendCode(code) &&
+        isValidReferralCode(incoming(), code) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().active == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        hasParentUser(request.auth.uid);
+
+      allow update: if isVerified() &&
+        isValidId(code) &&
+        isValidFriendCode(code) &&
+        isValidReferralCode(incoming(), code) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().code == existing().code &&
+        incoming().active == existing().active &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['ownerName', 'updatedAt']) &&
+        hasParentUser(request.auth.uid);
+
+      allow delete: if false;
+    }
+
+    // --- Collection: /referrals/{referredUserId} (Immutable 1-to-1 Referral Attribution) ---
+    match /referrals/{referredUserId} {
+      allow get: if isSignedIn() && isValidId(referredUserId) && (
+        referredUserId == request.auth.uid ||
+        (resource != null && (resource.data.referrerId == request.auth.uid || resource.data.referredUserId == request.auth.uid))
+      );
+      allow list: if isSignedIn() && resource.data.referrerId == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(referredUserId) &&
+        referredUserId == request.auth.uid &&
+        isValidReferral(incoming(), referredUserId) &&
+        incoming().referrerId != request.auth.uid &&
+        incoming().status == 'completed' &&
+        incoming().createdAt == request.time &&
+        incoming().convertedAt == request.time &&
+        hasParentUser(request.auth.uid) &&
+        exists(/databases/$(database)/documents/referralCodes/$(incoming().referralCode)) &&
+        get(/databases/$(database)/documents/referralCodes/$(incoming().referralCode)).data.ownerId == incoming().referrerId &&
+        get(/databases/$(database)/documents/referralCodes/$(incoming().referralCode)).data.active == true;
+
+      // Immutable referral attribution record
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // --- Collection: /referralRewards/{rewardId} (Immutable +1 Foguinho Referral Reward) ---
+    match /referralRewards/{rewardId} {
+      allow get: if isSignedIn() && isValidId(rewardId) && (
+        rewardId == request.auth.uid ||
+        (resource != null && (resource.data.userId == request.auth.uid || resource.data.referredUserId == request.auth.uid))
+      );
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(rewardId) &&
+        rewardId == request.auth.uid &&
+        isValidReferralReward(incoming(), rewardId) &&
+        incoming().referredUserId == request.auth.uid &&
+        incoming().userId != request.auth.uid &&
+        incoming().points == 1 &&
+        incoming().origin == 'Indicação de novo usuário' &&
+        incoming().createdAt == request.time &&
+        hasParentUser(request.auth.uid) &&
+        existsAfter(/databases/$(database)/documents/referrals/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/referrals/$(request.auth.uid)).data.referrerId == incoming().userId &&
+        getAfter(/databases/$(database)/documents/referrals/$(request.auth.uid)).data.status == 'completed';
+
+      // Immutable Foguinho reward ledger (prevents frontend point manipulation or duplication)
+      allow update: if false;
+      allow delete: if false;
+    }
+
     // --- Collection: /users/{userId} (PII Isolated) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
@@ -520,6 +1279,155 @@ service cloud.firestore {
         );
 
       allow delete: if false;
+
+      // --- Subcollection: /users/{userId}/notifications/{notificationId} ---
+      match /notifications/{notificationId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(notificationId) &&
+          isValidRotisserieNotification(incoming(), userId) &&
+          incoming().actorId == request.auth.uid &&
+          incoming().read == false &&
+          incoming().createdAt == request.time &&
+          (
+            userId == request.auth.uid ||
+            (
+              incoming().type == 'friend_activity' &&
+              incoming().rotisserieId == 'friend_' + request.auth.uid &&
+              isFriendWith(userId)
+            ) ||
+            (
+              incoming().type == 'referral_reward' &&
+              incoming().rotisserieId == 'referral_' + request.auth.uid &&
+              existsAfter(/databases/$(database)/documents/referrals/$(request.auth.uid)) &&
+              getAfter(/databases/$(database)/documents/referrals/$(request.auth.uid)).data.referrerId == userId
+            ) ||
+            (exists(/databases/$(database)/documents/rotisseries/$(incoming().rotisserieId)) && request.auth.uid in getRotisserie(incoming().rotisserieId).memberIds) ||
+            request.auth.uid in getRotisserieAfter(incoming().rotisserieId).memberIds
+          );
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(notificationId) &&
+          isOwner(userId) &&
+          isValidRotisserieNotification(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().actorId == existing().actorId &&
+          incoming().rotisserieId == existing().rotisserieId &&
+          incoming().type == existing().type &&
+          incoming().title == existing().title &&
+          incoming().body == existing().body &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().read == true &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(notificationId) &&
+          isOwner(userId) &&
+          resource.data.userId == request.auth.uid;
+      }
+
+      // --- Subcollection: /users/{userId}/notificationSettings/{settingId} ---
+      match /notificationSettings/{settingId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(settingId) && isOwner(userId) &&
+          settingId == 'current';
+        allow list: if false;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(settingId) &&
+          settingId == 'current' &&
+          isOwner(userId) &&
+          isValidNotificationSettings(incoming(), userId) &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId);
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(settingId) &&
+          settingId == 'current' &&
+          isOwner(userId) &&
+          isValidNotificationSettings(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'personality', 'workoutRemindersEnabled', 'friendActivitiesEnabled',
+            'rodizioEnabled', 'foguinhoAchievementsEnabled', 'missionsChallengesEnabled',
+            'appNewsEnabled', 'pushEnabled', 'quietHoursEnabled', 'quietHoursStart',
+            'quietHoursEnd', 'preferredWorkoutTime', 'restDays', 'unfinishedIntervalMinutes',
+            'timezone', 'recentTemplateIds', 'recentDedupeKeys', 'dailyBehavioralDateKey',
+            'dailyBehavioralCount', 'lastReturnDateKey', 'updatedAt'
+          ]) &&
+          hasParentUser(userId);
+
+        allow delete: if false;
+      }
+
+      // --- Subcollection: /users/{userId}/notificationTemplates/{templateId} ---
+      match /notificationTemplates/{templateId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(templateId) && isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+        allow list: if isSignedIn() && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(templateId) &&
+          isOwner(userId) &&
+          isValidNotificationTemplate(incoming(), userId, templateId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId);
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(templateId) &&
+          isOwner(userId) &&
+          isValidNotificationTemplate(incoming(), userId, templateId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().templateId == existing().templateId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'eventKey', 'style', 'title', 'body',
+            'variables', 'active', 'campaignTag', 'updatedAt'
+          ]) &&
+          hasParentUser(userId);
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(templateId) &&
+          isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid &&
+          hasParentUser(userId);
+      }
+
+      // --- Subcollection: /users/{userId}/feedback/{feedbackId} ---
+      match /feedback/{feedbackId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(feedbackId) && isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+        allow list: if isSignedIn() && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(feedbackId) &&
+          isOwner(userId) &&
+          isValidUserFeedback(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          hasParentUser(userId);
+
+        allow update: if false;
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(feedbackId) &&
+          isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid &&
+          hasParentUser(userId);
+      }
 
       // --- Subcollection: /users/{userId}/avatar/{avatarId} ---
       match /avatar/{avatarId} {

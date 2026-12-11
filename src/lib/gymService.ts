@@ -28,6 +28,8 @@ import {
   type GoalType,
   type NutritionPlan,
   type ReassessmentMonths,
+  type ReferralReward,
+  type RotisserieReward,
   type SeasonInfo,
   type SeasonLeaderboardEntry,
   type SeasonLevelDef,
@@ -871,7 +873,12 @@ export interface TrainingStats {
   currentWeekRangeLabel: string;
 }
 
-export function computeTrainingStats(logs: WorkoutLog[], weeklyGoalDays: number): TrainingStats {
+export function computeTrainingStats(
+  logs: WorkoutLog[],
+  weeklyGoalDays: number,
+  rodizioRewards: RotisserieReward[] = [],
+  referralRewards: ReferralReward[] = [],
+): TrainingStats {
   const trainedDateSet = new Set<string>(logs.map((l) => l.dateKey));
   const codeByDate = new Map<string, string>();
   logs.forEach((l) => {
@@ -924,8 +931,16 @@ export function computeTrainingStats(logs: WorkoutLog[], weeklyGoalDays: number)
     }
   });
 
-  // Active foguinho streak: only same-day closed workouts score; stays alive for gaps <= 3 days, resets after >3 days inactive
-  const foguinhoEligibleLogs = logs.filter((l) => l.countsForFoguinho !== false);
+  // Active foguinho streak: same-day closed workouts + verified Rodízio & Referral rewards keep the 3-day window alive
+  const foguinhoEligibleLogs = [
+    ...logs.filter((l) => l.countsForFoguinho !== false).map((l) => ({ dateKey: l.dateKey })),
+    ...rodizioRewards
+      .filter((r) => r.points >= 2 && r.eventDateKey)
+      .map((r) => ({ dateKey: r.eventDateKey })),
+    ...referralRewards
+      .filter((r) => r.points >= 1 && r.dateKey)
+      .map((r) => ({ dateKey: r.dateKey })),
+  ];
   const foguinhoWindow = extractActiveFoguinhoLogs(foguinhoEligibleLogs, todayKey);
   const activeUniqueDays = new Set(foguinhoWindow.activeLogs.map((l) => l.dateKey));
   const currentStreakDays = activeUniqueDays.size;
@@ -1305,6 +1320,8 @@ export function computeSeasonProgress(
     totalVolumeKg?: number;
     countsForFoguinho?: boolean;
   },
+  rodizioRewards: RotisserieReward[] = [],
+  referralRewards: ReferralReward[] = [],
 ): SeasonProgressInfo {
   const season = getCurrentSeasonInfo();
   const todayKey = getTodayDateKey();
@@ -1315,6 +1332,22 @@ export function computeSeasonProgress(
       l.dateKey >= season.startDateKey &&
       l.dateKey <= season.endDateKey &&
       l.countsForFoguinho !== false,
+  );
+
+  // Filter verified Rodízio Foguinho rewards to the active 6-month season
+  const inSeasonRodizioRewards = rodizioRewards.filter(
+    (r) =>
+      r.eventDateKey >= season.startDateKey &&
+      r.eventDateKey <= season.endDateKey &&
+      r.points >= 2,
+  );
+
+  // Filter verified Indique e Ganhe (+1 Foguinho) rewards to the active 6-month season
+  const inSeasonReferralRewards = referralRewards.filter(
+    (r) =>
+      r.dateKey >= season.startDateKey &&
+      r.dateKey <= season.endDateKey &&
+      r.points >= 1,
   );
 
   const rawPriorSeasonLogs = justLogged
@@ -1329,12 +1362,15 @@ export function computeSeasonProgress(
       justLogged.dateKey <= season.endDateKey,
   );
 
-  // Apply the >3-day inactivity foguinho reset rule to season score
+  // Apply the >3-day inactivity foguinho reset rule across workouts, Rodízio and Referral rewards
   const combinedForWindow: Array<{
     dateKey: string;
     workoutCode: string;
     totalVolumeKg?: number;
     createdSeconds: number;
+    foguinhoPoints: number;
+    isRodizio?: boolean;
+    isReferral?: boolean;
     isJustLogged?: boolean;
   }> = [
     ...rawPriorSeasonLogs.map((l) => ({
@@ -1342,6 +1378,23 @@ export function computeSeasonProgress(
       workoutCode: l.workoutCode,
       totalVolumeKg: l.totalVolumeKg,
       createdSeconds: l.createdAt?.seconds ?? 0,
+      foguinhoPoints: 1,
+    })),
+    ...inSeasonRodizioRewards.map((r) => ({
+      dateKey: r.eventDateKey,
+      workoutCode: 'RODIZIO',
+      totalVolumeKg: 0,
+      createdSeconds: r.createdAt?.seconds ?? 0,
+      foguinhoPoints: Math.min(6, Math.max(2, Math.floor(r.points))),
+      isRodizio: true,
+    })),
+    ...inSeasonReferralRewards.map((r) => ({
+      dateKey: r.dateKey,
+      workoutCode: 'INDICACAO',
+      totalVolumeKg: 0,
+      createdSeconds: r.createdAt?.seconds ?? 0,
+      foguinhoPoints: 1,
+      isReferral: true,
     })),
     ...(isJustLoggedInSeason && justLogged
       ? [
@@ -1350,6 +1403,7 @@ export function computeSeasonProgress(
             workoutCode: justLogged.workoutCode,
             totalVolumeKg: justLogged.totalVolumeKg ?? 0,
             createdSeconds: Math.floor(Date.now() / 1000),
+            foguinhoPoints: 1,
             isJustLogged: true,
           },
         ]
@@ -1359,14 +1413,17 @@ export function computeSeasonProgress(
   const foguinhoWindow = extractActiveFoguinhoLogs(combinedForWindow, todayKey);
   const activeSeasonLogs = foguinhoWindow.activeLogs;
 
+  const totalSeasonPoints = activeSeasonLogs.reduce((sum, l) => sum + (l.foguinhoPoints || 1), 0);
   const priorActiveCount = justLogged
     ? justLoggedCounts
-      ? activeSeasonLogs.filter((l) => !l.isJustLogged).length
-      : activeSeasonLogs.length
-    : Math.max(0, activeSeasonLogs.length - 1);
+      ? activeSeasonLogs
+          .filter((l) => !l.isJustLogged)
+          .reduce((sum, l) => sum + (l.foguinhoPoints || 1), 0)
+      : totalSeasonPoints
+    : Math.max(0, totalSeasonPoints - 1);
 
-  const previousSeasonWorkouts = priorActiveCount;
-  const seasonWorkouts = activeSeasonLogs.length;
+  const previousSeasonWorkouts = Math.min(500, priorActiveCount);
+  const seasonWorkouts = Math.min(500, totalSeasonPoints);
 
   const seasonVolumeKg = activeSeasonLogs.reduce((acc, l) => acc + (l.totalVolumeKg || 0), 0);
 
@@ -1403,7 +1460,7 @@ export function computeSeasonProgress(
   const currentMilestoneTarget = (milestonesHit + 1) * MILESTONE_STEP;
   const workoutsToNextMilestone = MILESTONE_STEP - milestoneProgress;
 
-  // Cycle tracking scoped to the active foguinho run inside the 6-month season
+  // Cycle tracking scoped to workout logs inside the active foguinho run
   const canonical = [...workouts].sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
   const rawCodes =
     canonical.length > 0
@@ -1414,11 +1471,13 @@ export function computeSeasonProgress(
   const cycleCodes = Array.from(new Set(rawCodes));
   const cycleLength = Math.max(1, cycleCodes.length);
 
-  const chronologicalActive = [...activeSeasonLogs].sort((a, b) => {
-    const cmp = a.dateKey.localeCompare(b.dateKey);
-    if (cmp !== 0) return cmp;
-    return a.createdSeconds - b.createdSeconds;
-  });
+  const chronologicalActive = activeSeasonLogs
+    .filter((l) => !l.isRodizio && !l.isReferral)
+    .sort((a, b) => {
+      const cmp = a.dateKey.localeCompare(b.dateKey);
+      if (cmp !== 0) return cmp;
+      return a.createdSeconds - b.createdSeconds;
+    });
 
   const allEvents = chronologicalActive.map((l) => l.workoutCode.toUpperCase());
 

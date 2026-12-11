@@ -858,6 +858,323 @@
         "disclaimer",
         "updatedAt"
       ]
+    },
+    "Rotisserie": {
+      "title": "Rotisserie",
+      "description": "Evento social de treino coletivo (Rodízio) agendado com localização, participantes (2 a 6) e sistema de foguinho.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "locationName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "address": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "placeId": { "type": "string", "minLength": 0, "maxLength": 180 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "scheduledAtMs": { "type": "integer" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "timezone": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["scheduled", "confirmed", "in_progress", "completed", "cancelled"] },
+        "inviteToken": { "type": "string", "minLength": 16, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "maxParticipants": { "type": "integer" },
+        "memberIds": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } },
+        "confirmedIds": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } },
+        "checkedInIds": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } },
+        "validCheckinsCount": { "type": "integer" },
+        "pointsPerParticipant": { "type": "integer" },
+        "rewardsDistributed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "creatorId", "creatorName", "title", "locationName", "address",
+        "latitude", "longitude", "scheduledAt", "scheduledAtMs", "dateKey",
+        "timezone", "status", "inviteToken", "maxParticipants",
+        "memberIds", "confirmedIds", "checkedInIds", "validCheckinsCount",
+        "pointsPerParticipant", "rewardsDistributed", "createdAt", "updatedAt"
+      ]
+    },
+    "RotisserieMember": {
+      "title": "RotisserieMember",
+      "description": "Participação e status de convite de um atleta em um Rodízio (sem coordenadas privadas).",
+      "type": "object",
+      "properties": {
+        "rotisserieId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "avatarUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "role": { "type": "string", "enum": ["creator", "guest"] },
+        "invitationStatus": { "type": "string", "enum": ["pending", "accepted", "declined", "left"] },
+        "invitedVia": { "type": "string", "enum": ["app", "link"] },
+        "checkedIn": { "type": "boolean" },
+        "checkedInAtMs": { "type": "integer" },
+        "joinedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "rotisserieId", "userId", "displayName", "avatarUrl", "role",
+        "invitationStatus", "invitedVia", "checkedIn", "checkedInAtMs",
+        "joinedAtMs", "createdAt", "updatedAt"
+      ]
+    },
+    "RotisserieInvite": {
+      "title": "RotisserieInvite",
+      "description": "Índice seguro de link de convite por token aleatório sem expor IDs sequenciais.",
+      "type": "object",
+      "properties": {
+        "rotisserieId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "locationName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "address": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "scheduledAtMs": { "type": "integer" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "timezone": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["scheduled", "confirmed", "in_progress", "completed", "cancelled"] },
+        "confirmedCount": { "type": "integer" },
+        "maxParticipants": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "rotisserieId", "creatorId", "creatorName", "title", "locationName",
+        "address", "latitude", "longitude", "scheduledAtMs", "dateKey",
+        "timezone", "status", "confirmedCount", "maxParticipants", "updatedAt"
+      ]
+    },
+    "RotisserieCheckin": {
+      "title": "RotisserieCheckin",
+      "description": "Registro privado de check-in por GPS validado no backend (coordenadas isoladas ao próprio usuário).",
+      "type": "object",
+      "properties": {
+        "rotisserieId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "checkedAt": { "type": "string", "format": "date-time" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "distanceFromLocation": { "type": "number" },
+        "validationStatus": { "type": "string", "enum": ["approved"] }
+      },
+      "required": [
+        "rotisserieId", "userId", "checkedAt", "latitude", "longitude",
+        "accuracyMeters", "distanceFromLocation", "validationStatus"
+      ]
+    },
+    "RotisserieReward": {
+      "title": "RotisserieReward",
+      "description": "Recompensa imutável de pontos de foguinho concedida por participação válida em um Rodízio.",
+      "type": "object",
+      "properties": {
+        "rotisserieId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventTitle": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "eventDateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "validParticipantsCount": { "type": "integer" },
+        "points": { "type": "integer" },
+        "viewerIds": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "rotisserieId", "userId", "eventTitle", "eventDateKey",
+        "validParticipantsCount", "points", "viewerIds", "createdAt"
+      ]
+    },
+    "RotisserieDailyClaim": {
+      "title": "RotisserieDailyClaim",
+      "description": "Trava diária determinística ({userId}_{dateKey}) garantindo no máximo 1 rodízio pontuado por dia por usuário.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "rotisserieId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "rotisserieId", "createdAt"]
+    },
+    "RotisserieNotification": {
+      "title": "RotisserieNotification",
+      "description": "Notificação unificada in-app e push do ForjaFit (treinos, ausências, amigos, foguinho/conquistas, Rodízio, indicações e novidades).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rotisserieId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": {
+          "type": "string",
+          "enum": [
+            "invite", "accepted", "declined", "time_changed", "location_changed",
+            "cancelled", "reminder", "reward", "referral_reward",
+            "workout_reminder", "workout_unfinished", "inactivity",
+            "friend_activity", "foguinho_achievement", "referral_nudge",
+            "rodizio_checkin_open", "mission", "news"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "workout_reminder", "workout_unfinished", "inactivity",
+            "friend_activity", "foguinho_achievement", "rodizio",
+            "referral", "missions", "news"
+          ]
+        },
+        "eventKey": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9_]+$" },
+        "tone": { "type": "string", "enum": ["ironico", "motivacional", "divertido"] },
+        "templateId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dedupeKey": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-:]+$" },
+        "deepLink": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "isTransactional": { "type": "boolean" },
+        "deferredUntilMs": { "type": "integer" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actorId", "rotisserieId", "type", "title", "body", "read", "createdAt"]
+    },
+    "NotificationSettings": {
+      "title": "NotificationSettings",
+      "description": "Preferências de notificações personalizadas, personalidade adaptativa, horário silencioso, dias de descanso e histórico anti-repetição do usuário.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "personality": { "type": "string", "enum": ["ironico", "equilibrado", "motivacional"] },
+        "workoutRemindersEnabled": { "type": "boolean" },
+        "friendActivitiesEnabled": { "type": "boolean" },
+        "rodizioEnabled": { "type": "boolean" },
+        "foguinhoAchievementsEnabled": { "type": "boolean" },
+        "missionsChallengesEnabled": { "type": "boolean" },
+        "appNewsEnabled": { "type": "boolean" },
+        "pushEnabled": { "type": "boolean" },
+        "quietHoursEnabled": { "type": "boolean" },
+        "quietHoursStart": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+        "quietHoursEnd": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+        "preferredWorkoutTime": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+        "restDays": { "type": "array", "items": { "type": "integer" } },
+        "unfinishedIntervalMinutes": { "type": "integer" },
+        "timezone": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "recentTemplateIds": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
+        "recentDedupeKeys": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 120 } },
+        "dailyBehavioralDateKey": { "type": "string", "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$" },
+        "dailyBehavioralCount": { "type": "integer" },
+        "lastReturnDateKey": { "type": "string", "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "personality", "workoutRemindersEnabled", "friendActivitiesEnabled",
+        "rodizioEnabled", "foguinhoAchievementsEnabled", "missionsChallengesEnabled",
+        "appNewsEnabled", "pushEnabled", "quietHoursEnabled", "quietHoursStart",
+        "quietHoursEnd", "preferredWorkoutTime", "restDays", "unfinishedIntervalMinutes",
+        "timezone", "recentTemplateIds", "recentDedupeKeys", "dailyBehavioralDateKey",
+        "dailyBehavioralCount", "lastReturnDateKey", "updatedAt"
+      ]
+    },
+    "NotificationTemplate": {
+      "title": "NotificationTemplate",
+      "description": "Template dinâmico gerenciável de mensagem de notificação com variáveis e status ativo/inativo.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "templateId": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "workout_reminder", "workout_unfinished", "inactivity",
+            "friend_activity", "foguinho_achievement", "rodizio",
+            "referral", "missions", "news"
+          ]
+        },
+        "eventKey": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9_]+$" },
+        "style": { "type": "string", "enum": ["ironico", "motivacional", "divertido"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "variables": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 24 } },
+        "active": { "type": "boolean" },
+        "campaignTag": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "templateId", "category", "eventKey", "style",
+        "title", "body", "variables", "active", "createdAt", "updatedAt"
+      ]
+    },
+    "RotisserieAuditLog": {
+      "title": "RotisserieAuditLog",
+      "description": "Registro imutável de auditoria para operações críticas do Rodízio.",
+      "type": "object",
+      "properties": {
+        "rotisserieId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "enum": ["create", "update", "cancel", "invite", "accept", "decline", "leave", "checkin_approved", "checkin_rejected", "finalize", "reward"] },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["rotisserieId", "actorId", "action", "summary", "createdAt"]
+    },
+    "ReferralCode": {
+      "title": "ReferralCode",
+      "description": "Código exclusivo de indicação de cada atleta para o programa Indique e Ganhe (sem PII).",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 6, "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "ownerId", "ownerName", "active", "createdAt", "updatedAt"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Registro único e imutável de indicação de um novo usuário (ID determinístico = referredUserId).",
+      "type": "object",
+      "properties": {
+        "referrerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referrerName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "referredUserId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referredName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "referralCode": { "type": "string", "minLength": 6, "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "status": { "type": "string", "enum": ["completed", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "convertedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referrerId", "referrerName", "referredUserId", "referredName", "referralCode", "status", "createdAt", "convertedAt"]
+    },
+    "ReferralReward": {
+      "title": "ReferralReward",
+      "description": "Recompensa imutável de +1 ponto de foguinho concedida por indicação válida de novo usuário (ID determinístico = referralId).",
+      "type": "object",
+      "properties": {
+        "referralId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referredUserId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referredName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "points": { "type": "integer" },
+        "origin": { "type": "string", "enum": ["Indicação de novo usuário"] },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referralId", "userId", "referredUserId", "referredName", "points", "origin", "dateKey", "createdAt"]
+    },
+    "UserFeedback": {
+      "title": "UserFeedback",
+      "description": "Comentário, sugestão ou relato de problema enviado pelo atleta na aba de Configurações.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["sugestao", "elogio", "bug", "outro"] },
+        "rating": { "type": "integer" },
+        "message": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "category", "rating", "message", "createdAt"]
     }
   },
   "firestore": {
@@ -876,6 +1193,22 @@
     "/users/{userId}/nutritionPlans/{planId}": {
       "schema": { "$ref": "#/entities/NutritionPlan" },
       "description": "Plano alimentar ativo gerado pelo Personal IA (documento único 'current')."
+    },
+    "/users/{userId}/notificationSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/NotificationSettings" },
+      "description": "Configurações de notificações personalizadas, personalidade adaptativa e controle anti-repetição (documento único 'current')."
+    },
+    "/users/{userId}/notificationTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/NotificationTemplate" },
+      "description": "Templates dinâmicos customizados e overrides do banco de mensagens do ForjaFit."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/RotisserieNotification" },
+      "description": "Central unificada de notificações in-app e push do ForjaFit."
+    },
+    "/users/{userId}/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/UserFeedback" },
+      "description": "Comentários e sugestões enviados pelo próprio usuário na aba Configurações."
     },
     "/users/{userId}/workouts/{workoutId}": {
       "schema": { "$ref": "#/entities/WorkoutPlan" },
@@ -904,6 +1237,46 @@
     "/friendships/{friendshipId}": {
       "schema": { "$ref": "#/entities/Friendship" },
       "description": "Convites e amizades confirmadas entre atletas do ForjaFit."
+    },
+    "/rotisseries/{rotisserieId}": {
+      "schema": { "$ref": "#/entities/Rotisserie" },
+      "description": "Encontros coletivos do Rodízio com data, localização, vagas (até 6) e status."
+    },
+    "/rotisseries/{rotisserieId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/RotisserieMember" },
+      "description": "Participantes e status de convite de cada Rodízio (sem exposição de coordenadas GPS)."
+    },
+    "/rotisserieInvites/{inviteToken}": {
+      "schema": { "$ref": "#/entities/RotisserieInvite" },
+      "description": "Mapa de token aleatório para prévia e entrada segura por link de convite."
+    },
+    "/rotisserieCheckins/{checkinId}": {
+      "schema": { "$ref": "#/entities/RotisserieCheckin" },
+      "description": "Check-in GPS privado do usuário (coordenadas legíveis apenas pelo próprio usuário)."
+    },
+    "/rotisserieRewards/{rewardId}": {
+      "schema": { "$ref": "#/entities/RotisserieReward" },
+      "description": "Histórico imutável de pontos de foguinho recebidos via Rodízio."
+    },
+    "/rotisserieDailyClaims/{claimId}": {
+      "schema": { "$ref": "#/entities/RotisserieDailyClaim" },
+      "description": "Trava determinística de limite diário (1 rodízio pontuado por dia)."
+    },
+    "/rotisserieAuditLogs/{auditId}": {
+      "schema": { "$ref": "#/entities/RotisserieAuditLog" },
+      "description": "Trilha imutável de auditoria das ações críticas do Rodízio."
+    },
+    "/referralCodes/{code}": {
+      "schema": { "$ref": "#/entities/ReferralCode" },
+      "description": "Registro global único de código de indicação por atleta."
+    },
+    "/referrals/{referredUserId}": {
+      "schema": { "$ref": "#/entities/Referral" },
+      "description": "Registro único e imutável associando cada novo usuário indicado ao seu indicador."
+    },
+    "/referralRewards/{rewardId}": {
+      "schema": { "$ref": "#/entities/ReferralReward" },
+      "description": "Recompensas imutáveis de +1 foguinho creditadas por indicação de novo usuário."
     }
   }
 }

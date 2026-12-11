@@ -36,6 +36,7 @@ export const BLUEPRINT_LIMITS = {
   metricNotesMax: 200,
   avatarDataUrlMax: 45000,
   seasonDisplayNameMax: 40,
+  feedbackMessageMax: 1000,
 } as const;
 
 export interface UserProfile {
@@ -405,6 +406,282 @@ export interface NutritionPlan {
 }
 
 export type GeneratedNutritionResult = Omit<NutritionPlan, 'ownerId' | 'updatedAt'>;
+
+// --- Rodízio Social Group Workout Types ---
+
+export type RotisserieStatus =
+  | 'scheduled'
+  | 'confirmed'
+  | 'in_progress'
+  | 'completed'
+  | 'cancelled';
+
+export type RotisserieMemberRole = 'creator' | 'guest';
+
+export type RotisserieInvitationStatus = 'pending' | 'accepted' | 'declined' | 'left';
+
+export type RotisserieNotificationType =
+  | 'invite'
+  | 'accepted'
+  | 'declined'
+  | 'time_changed'
+  | 'location_changed'
+  | 'cancelled'
+  | 'reminder'
+  | 'reward'
+  | 'referral_reward'
+  | 'workout_reminder'
+  | 'workout_unfinished'
+  | 'inactivity'
+  | 'friend_activity'
+  | 'foguinho_achievement'
+  | 'referral_nudge'
+  | 'rodizio_checkin_open'
+  | 'mission'
+  | 'news';
+
+export type NotificationPersonality = 'ironico' | 'equilibrado' | 'motivacional';
+export type NotificationStyle = 'ironico' | 'motivacional' | 'divertido';
+export type NotificationCategory =
+  | 'workout_reminder'
+  | 'workout_unfinished'
+  | 'inactivity'
+  | 'friend_activity'
+  | 'foguinho_achievement'
+  | 'rodizio'
+  | 'referral'
+  | 'missions'
+  | 'news';
+
+export interface Rotisserie {
+  id: string;
+  creatorId: string;
+  creatorName: string;
+  title: string;
+  locationName: string;
+  address: string;
+  placeId?: string;
+  latitude: number;
+  longitude: number;
+  scheduledAt?: Timestamp;
+  scheduledAtMs: number;
+  dateKey: string;
+  timezone: string;
+  status: RotisserieStatus;
+  inviteToken: string;
+  maxParticipants: number;
+  memberIds: string[];
+  confirmedIds: string[];
+  checkedInIds: string[];
+  validCheckinsCount: number;
+  pointsPerParticipant: number;
+  rewardsDistributed: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface RotisserieMember {
+  id: string;
+  rotisserieId: string;
+  userId: string;
+  displayName: string;
+  avatarUrl: string;
+  role: RotisserieMemberRole;
+  invitationStatus: RotisserieInvitationStatus;
+  invitedVia: 'app' | 'link';
+  checkedIn: boolean;
+  checkedInAtMs: number;
+  joinedAtMs: number;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface RotisserieInvitePreview {
+  inviteToken: string;
+  rotisserieId: string;
+  creatorId: string;
+  creatorName: string;
+  title: string;
+  locationName: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  scheduledAtMs: number;
+  dateKey: string;
+  timezone: string;
+  status: RotisserieStatus;
+  confirmedCount: number;
+  maxParticipants: number;
+  slotsAvailable: number;
+  alreadyMember?: boolean;
+  alreadyConfirmed?: boolean;
+  hasDailyClaimConflict?: boolean;
+}
+
+export interface RotisserieReward {
+  id: string;
+  rotisserieId: string;
+  userId: string;
+  eventTitle: string;
+  eventDateKey: string;
+  validParticipantsCount: number;
+  points: number;
+  viewerIds: string[];
+  createdAt?: Timestamp;
+}
+
+export interface RotisserieNotification {
+  id: string;
+  userId: string;
+  actorId: string;
+  rotisserieId: string;
+  type: RotisserieNotificationType;
+  category?: NotificationCategory;
+  eventKey?: string;
+  tone?: NotificationStyle;
+  templateId?: string;
+  dedupeKey?: string;
+  deepLink?: string;
+  isTransactional?: boolean;
+  deferredUntilMs?: number;
+  title: string;
+  body: string;
+  read: boolean;
+  createdAt?: Timestamp;
+}
+
+export interface NotificationSettings {
+  ownerId: string;
+  personality: NotificationPersonality;
+  workoutRemindersEnabled: boolean;
+  friendActivitiesEnabled: boolean;
+  rodizioEnabled: boolean;
+  foguinhoAchievementsEnabled: boolean;
+  missionsChallengesEnabled: boolean;
+  appNewsEnabled: boolean;
+  pushEnabled: boolean;
+  quietHoursEnabled: boolean;
+  quietHoursStart: string;
+  quietHoursEnd: string;
+  preferredWorkoutTime: string;
+  restDays: number[];
+  unfinishedIntervalMinutes: number;
+  timezone: string;
+  recentTemplateIds: string[];
+  recentDedupeKeys: string[];
+  dailyBehavioralDateKey: string;
+  dailyBehavioralCount: number;
+  lastReturnDateKey: string;
+  updatedAt?: Timestamp;
+}
+
+export interface NotificationTemplateRecord {
+  id: string;
+  ownerId?: string;
+  templateId: string;
+  category: NotificationCategory;
+  eventKey: string;
+  style: NotificationStyle;
+  title: string;
+  body: string;
+  variables: string[];
+  active: boolean;
+  campaignTag?: string;
+  isCustom?: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface SelectedLocation {
+  locationName: string;
+  address: string;
+  placeId: string;
+  latitude: number;
+  longitude: number;
+}
+
+export const ROTISSERIE_STATUS_LABELS: Record<RotisserieStatus, string> = {
+  scheduled: 'Agendado',
+  confirmed: 'Confirmado',
+  in_progress: 'Em andamento',
+  completed: 'Concluído',
+  cancelled: 'Cancelado',
+};
+
+export const ROTISSERIE_INVITE_STATUS_LABELS: Record<RotisserieInvitationStatus, string> = {
+  pending: 'Pendente',
+  accepted: 'Confirmado',
+  declined: 'Recusado',
+  left: 'Saiu',
+};
+
+// --- Indique e Ganhe (Referral & Rewards) Types ---
+
+export const REFERRAL_REWARD_ORIGIN = 'Indicação de novo usuário' as const;
+
+export type ReferralStatus = 'completed' | 'rejected';
+
+export interface ReferralCodeDoc {
+  code: string;
+  ownerId: string;
+  ownerName: string;
+  active: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface ReferralRecord {
+  id: string;
+  referrerId: string;
+  referrerName: string;
+  referredUserId: string;
+  referredName: string;
+  referralCode: string;
+  status: ReferralStatus;
+  createdAt?: Timestamp;
+  convertedAt?: Timestamp;
+}
+
+export interface ReferralReward {
+  id: string;
+  referralId: string;
+  userId: string;
+  referredUserId: string;
+  referredName: string;
+  points: number;
+  origin: typeof REFERRAL_REWARD_ORIGIN;
+  dateKey: string;
+  createdAt?: Timestamp;
+}
+
+export interface ReferralStats {
+  totalReferrals: number;
+  validReferrals: number;
+  totalPoints: number;
+}
+
+// --- Settings & User Feedback Types ---
+
+export type SettingsTabId =
+  | 'perfil'
+  | 'privacidade'
+  | 'ia'
+  | 'notificacoes'
+  | 'compartilhamento'
+  | 'comentarios';
+
+export type UserFeedbackCategory = 'sugestao' | 'elogio' | 'bug' | 'outro';
+
+export interface UserFeedbackRecord {
+  id: string;
+  ownerId: string;
+  category: UserFeedbackCategory;
+  rating: number;
+  message: string;
+  createdAt?: Timestamp;
+}
+
+
 
 
 

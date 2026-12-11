@@ -29,6 +29,8 @@ import { ResilientImage } from './ResilientImage';
 interface AuthScreenProps {
   unverifiedUser: User | null;
   onVerificationChecked: () => Promise<void>;
+  hasPendingRodizioInvite?: boolean;
+  pendingReferralCode?: string | null;
 }
 
 type AuthMode = 'login' | 'register' | 'reset';
@@ -61,9 +63,14 @@ function mapAuthError(err: unknown): string {
   }
 }
 
-export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreenProps) {
+export function AuthScreen({
+  unverifiedUser,
+  onVerificationChecked,
+  hasPendingRodizioInvite = false,
+  pendingReferralCode = null,
+}: AuthScreenProps) {
   const [showEmailForm, setShowEmailForm] = useState(false);
-  const [mode, setMode] = useState<AuthMode>('login');
+  const [mode, setMode] = useState<AuthMode>(pendingReferralCode ? 'register' : 'login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -149,6 +156,17 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
             <span className="font-medium text-[#111317] dark:text-zinc-100">{unverifiedUser.email}</span>. Confirme seu
             endereço para sincronizar seus treinos com segurança na nuvem.
           </p>
+
+          {pendingReferralCode && (
+            <div className="mb-4 rounded-xl border border-[#D94618]/30 bg-[#D94618]/10 px-4 py-3 text-xs text-[#111317] dark:text-zinc-100">
+              <p className="font-semibold text-[#D94618]">
+                Indicação preservada ({pendingReferralCode}) 🔥
+              </p>
+              <p className="mt-0.5 text-zinc-600 dark:text-zinc-300">
+                Assim que você confirmar seu e-mail, a indicação será validada automaticamente.
+              </p>
+            </div>
+          )}
 
           {notice && (
             <div className="mb-4 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 px-4 py-3 text-xs text-teal-800 dark:text-teal-200 flex items-start gap-2">
@@ -250,6 +268,28 @@ export function AuthScreen({ unverifiedUser, onVerificationChecked }: AuthScreen
       <div className="flex-1 -mt-5 lg:mt-0 relative z-20 lg:col-span-6 xl:col-span-5 flex items-start lg:items-center justify-center px-4 pb-8 sm:p-8 lg:p-12">
         <div className="w-full max-w-md bg-white dark:bg-[#14171E] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-8 shadow-xs">
           <div className="mb-5">
+            {hasPendingRodizioInvite && (
+              <div className="mb-4 rounded-2xl border border-[#D94618]/35 bg-[#D94618]/10 px-4 py-3 text-xs text-[#111317] dark:text-zinc-100">
+                <p className="font-bold text-[#D94618]">Convite para Rodízio 🔥</p>
+                <p className="mt-0.5 text-zinc-600 dark:text-zinc-300">
+                  Entre ou crie sua conta no ForjaFit para ver os detalhes do encontro e confirmar sua vaga!
+                </p>
+              </div>
+            )}
+            {pendingReferralCode && (
+              <div className="mb-4 rounded-2xl border border-[#0D9488]/35 bg-[#0D9488]/10 px-4 py-3 text-xs text-[#111317] dark:text-zinc-100">
+                <p className="font-bold text-[#0D9488]">
+                  Você foi convidado para o ForjaFit 🔥
+                </p>
+                <p className="mt-0.5 text-zinc-600 dark:text-zinc-300">
+                  Código de indicação{' '}
+                  <span className="font-mono font-bold text-[#111317] dark:text-white">
+                    {pendingReferralCode}
+                  </span>{' '}
+                  ativo. Crie sua conta com Google ou e-mail para concluir a indicação.
+                </p>
+              </div>
+            )}
             <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#111317] dark:text-zinc-100 tracking-tight">
               Acesse sua conta
             </h2>

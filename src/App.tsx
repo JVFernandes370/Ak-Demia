@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, doc, limit, onSnapshot, query, where } from 'firebase/firestore';
-import { Bot, Dumbbell, Flame, TrendingUp, User as UserIcon } from 'lucide-react';
+import { Bell, Bot, Dumbbell, Flame, TrendingUp, User as UserIcon } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType } from './lib/firebase';
 import { useTheme } from './lib/theme';
 import {
@@ -16,6 +16,7 @@ import {
   fetchAthleteProfilesByIds,
   getCurrentSeasonInfo,
   getFriendOtherUserId,
+  getTodayDateKey,
   isSessionFromToday,
   removeFriendship,
   seedStarterProgram,
@@ -24,12 +25,42 @@ import {
   syncAthleteProfile,
   syncSeasonLeaderboardEntry,
 } from './lib/gymService';
+import {
+  markAllNotificationsAsRead,
+  markNotificationAsRead,
+  PENDING_INVITE_STORAGE_KEY,
+  subscribeToUserNotifications,
+  subscribeToUserRotisserieRewards,
+  subscribeToUserRotisseries,
+} from './lib/rodizioService';
+import {
+  captureReferralCodeFromUrl,
+  claimPendingReferral,
+  clearPendingReferralCode,
+  ensureMyReferralCode,
+  subscribeToMyReferralRewards,
+  subscribeToMyReferrals,
+} from './lib/referralService';
+import {
+  deliverBrowserPushIfAllowed,
+  evaluateBehavioralNotifications,
+  inferNotificationCategory,
+  subscribeToNotificationSettings,
+  triggerWorkoutCompletedNotifications,
+} from './lib/notificationService';
 import type {
   ActiveWorkoutSession,
   AthleteProfile,
   BodyMetric,
   Friendship,
+  NotificationSettings,
+  ReferralRecord,
+  ReferralReward,
+  Rotisserie,
+  RotisserieNotification,
+  RotisserieReward,
   SeasonLeaderboardEntry,
+  SettingsTabId,
   UserAvatar,
   UserProfile,
   WorkoutLog,
@@ -45,6 +76,8 @@ import {
   WorkoutCelebrationOverlay,
   type CelebrationPayload,
 } from './components/WorkoutCelebrationOverlay';
+import { NotificationCenterModal } from './components/NotificationCenterModal';
+import { SettingsModal } from './components/SettingsModal';
 import { PersonalTab } from './components/PersonalTab';
 import { ProgressTab } from './components/ProgressTab';
 import { ProfileTab } from './components/ProfileTab';
@@ -81,6 +114,52 @@ function GymAppShell() {
   const [friendProfiles, setFriendProfiles] = useState<Record<string, AthleteProfile>>({});
   const lastSyncedAthleteSigRef = useRef<string | null>(null);
 
+  // Rodízio social events, verified Foguinho rewards & notifications
+  const [rotisseries, setRotisseries] = useState<Rotisserie[]>([]);
+  const [rotisserieRewards, setRotisserieRewards] = useState<RotisserieReward[]>([]);
+  const [rodizioNotifications, setRodizioNotifications] = useState<RotisserieNotification[]>([]);
+  const [pendingInviteToken, setPendingInviteToken] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('rodizioInvite')?.trim() || '';
+    if (fromUrl && /^[a-zA-Z0-9_-]{16,64}$/.test(fromUrl)) {
+      try {
+        window.sessionStorage.setItem(PENDING_INVITE_STORAGE_KEY, fromUrl);
+      } catch {
+        // Ignore storage restrictions
+      }
+      return fromUrl;
+    }
+    try {
+      return window.sessionStorage.getItem(PENDING_INVITE_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  });
+
+  // Indique e Ganhe (Referral & Rewards) state
+  const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
+  const [referralRewards, setReferralRewards] = useState<ReferralReward[]>([]);
+  const [registeredReferralCode, setRegisteredReferralCode] = useState<string | null>(null);
+  const [pendingReferralCode, setPendingReferralCode] = useState<string | null>(() =>
+    captureReferralCodeFromUrl(),
+  );
+  const ensuredReferralSigRef = useRef<string | null>(null);
+  const claimingReferralRef = useRef(false);
+
+  // Personalized Notifications state
+  const [notificationSettings, setNotificationSettings] = useState<NotificationSettings | null>(
+    null,
+  );
+  const [notificationCenterOpen, setNotificationCenterOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTabId>('perfil');
+  const [deepLinkRotisserieId, setDeepLinkRotisserieId] = useState<string | null>(null);
+  const lastNotifEvalMsRef = useRef<number>(0);
+
+  // Tier 2 Google Maps Demo Key quota-exhaustion banner state
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
   const [activeTab, setActiveTab] = useState<AppTab>('treinos');
   const [selectedWorkout, setSelectedWorkout] = useState<WorkoutPlan | null>(null);
   const [activeSession, setActiveSession] = useState<ActiveWorkoutSession | null>(null);
@@ -88,6 +167,26 @@ function GymAppShell() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [quoteAccessKey, setQuoteAccessKey] = useState(0);
   const [celebrationData, setCelebrationData] = useState<CelebrationPayload | null>(null);
+
+  const handleClearPendingInvite = useCallback(() => {
+    setPendingInviteToken(null);
+    try {
+      window.sessionStorage.removeItem(PENDING_INVITE_STORAGE_KEY);
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('rodizioInvite')) {
+        url.searchParams.delete('rodizioInvite');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      }
+    } catch {
+      // Ignore history/storage restrictions
+    }
+  }, []);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -123,6 +222,19 @@ function GymAppShell() {
         setMyAthleteProfileLoaded(false);
         setFriendships([]);
         setFriendProfiles({});
+        setRotisseries([]);
+        setRotisserieRewards([]);
+        setRodizioNotifications([]);
+        setNotificationSettings(null);
+        setNotificationCenterOpen(false);
+        setSettingsOpen(false);
+        setDeepLinkRotisserieId(null);
+        lastNotifEvalMsRef.current = 0;
+        setReferrals([]);
+        setReferralRewards([]);
+        setRegisteredReferralCode(null);
+        ensuredReferralSigRef.current = null;
+        claimingReferralRef.current = false;
         lastSyncedSignatureRef.current = null;
         lastSyncedAthleteSigRef.current = null;
         setSelectedWorkout(null);
@@ -314,6 +426,26 @@ function GymAppShell() {
       (err) => handleFirestoreError(err, OperationType.LIST, friendshipsPath),
     );
 
+    const unsubRotisseries = subscribeToUserRotisseries(
+      uid,
+      setRotisseries,
+      (err) => console.error('Rotisseries listener error:', err),
+    );
+
+    const unsubRotisserieRewards = subscribeToUserRotisserieRewards(
+      uid,
+      setRotisserieRewards,
+      (err) => console.error('RotisserieRewards listener error:', err),
+    );
+
+    const unsubNotifications = subscribeToUserNotifications(uid, setRodizioNotifications);
+    const unsubNotificationSettings = subscribeToNotificationSettings(
+      uid,
+      setNotificationSettings,
+    );
+    const unsubReferrals = subscribeToMyReferrals(uid, setReferrals);
+    const unsubReferralRewards = subscribeToMyReferralRewards(uid, setReferralRewards);
+
     return () => {
       cancelled = true;
       unsubProfile();
@@ -326,12 +458,90 @@ function GymAppShell() {
       unsubMyLeaderboard();
       unsubMyAthlete();
       unsubFriendships();
+      unsubRotisseries();
+      unsubRotisserieRewards();
+      unsubNotifications();
+      unsubNotificationSettings();
+      unsubReferrals();
+      unsubReferralRewards();
     };
   }, [authReady, uid, emailVerified]);
 
+  // Auto-open Rodízio tab when authenticated user arrives with an invite link
+  useEffect(() => {
+    if (uid && emailVerified && profile && pendingInviteToken) {
+      setSelectedWorkout(null);
+      setActiveTab('rodizio');
+    }
+  }, [uid, emailVerified, profile, pendingInviteToken]);
+
+  // Ensure exclusive referral code is registered on the backend for this verified athlete
+  useEffect(() => {
+    if (!uid || !emailVerified || !profile) return;
+    const cleanName = (profile.displayName || 'Atleta').trim().slice(0, 40) || 'Atleta';
+    const sig = `${uid}|${cleanName}`;
+    if (ensuredReferralSigRef.current === sig) return;
+    ensuredReferralSigRef.current = sig;
+
+    ensureMyReferralCode(cleanName)
+      .then((code) => {
+        if (code) setRegisteredReferralCode(code);
+      })
+      .catch((err) => {
+        ensuredReferralSigRef.current = null;
+        console.error('Failed to ensure referral code:', err);
+      });
+  }, [uid, emailVerified, profile]);
+
+  // Automatically validate & claim any captured ?ref=<CODE> after verified signup/login
+  useEffect(() => {
+    if (!uid || !emailVerified || !profile || !pendingReferralCode) return;
+    if (claimingReferralRef.current) return;
+    claimingReferralRef.current = true;
+
+    claimPendingReferral(pendingReferralCode)
+      .then((result) => {
+        if (result.outcome === 'claimed') {
+          clearPendingReferralCode();
+          setPendingReferralCode(null);
+          showToast(
+            result.message || 'Indicação confirmada! +1 Foguinho creditado ao seu indicador.',
+          );
+        } else if (
+          result.outcome === 'already_claimed' ||
+          result.outcome === 'not_eligible'
+        ) {
+          clearPendingReferralCode();
+          setPendingReferralCode(null);
+        } else if (
+          result.outcome === 'self_referral' ||
+          result.outcome === 'invalid_code'
+        ) {
+          clearPendingReferralCode();
+          setPendingReferralCode(null);
+          if (result.message) {
+            showToast(result.message);
+          }
+        }
+        // On 'profile_pending', 'rate_limited', or transient 'error', keep stored code so it retries cleanly
+      })
+      .catch((err) => {
+        console.error('Failed to claim referral:', err);
+      })
+      .finally(() => {
+        claimingReferralRef.current = false;
+      });
+  }, [uid, emailVerified, profile, pendingReferralCode]);
+
   const stats = useMemo(
-    () => computeTrainingStats(logs, profile?.weeklyGoalDays || 4),
-    [logs, profile?.weeklyGoalDays],
+    () =>
+      computeTrainingStats(
+        logs,
+        profile?.weeklyGoalDays || 4,
+        rotisserieRewards,
+        referralRewards,
+      ),
+    [logs, profile?.weeklyGoalDays, rotisserieRewards, referralRewards],
   );
 
   const rotation = useMemo(
@@ -340,8 +550,15 @@ function GymAppShell() {
   );
 
   const seasonProgress = useMemo(
-    () => computeSeasonProgress(workouts, logs),
-    [workouts, logs],
+    () =>
+      computeSeasonProgress(
+        workouts,
+        logs,
+        undefined,
+        rotisserieRewards,
+        referralRewards,
+      ),
+    [workouts, logs, rotisserieRewards, referralRewards],
   );
 
   const isPublicInRanking = myLeaderboardEntry ? myLeaderboardEntry.isPublic : true;
@@ -360,6 +577,16 @@ function GymAppShell() {
   const myFriendCode = useMemo(
     () => myAthleteProfile?.friendCode || (uid ? deriveFriendCode(uid) : 'FF000000'),
     [myAthleteProfile?.friendCode, uid],
+  );
+
+  const myReferralCode = useMemo(
+    () => registeredReferralCode || myFriendCode,
+    [registeredReferralCode, myFriendCode],
+  );
+
+  const referralPointsCount = useMemo(
+    () => referralRewards.reduce((sum, r) => sum + (r.points || 0), 0),
+    [referralRewards],
   );
 
   const acceptsFriendRequests = myAthleteProfile ? myAthleteProfile.acceptsFriendRequests : true;
@@ -649,6 +876,158 @@ function GymAppShell() {
     }, 120);
   };
 
+  const handleGoToReferralsSection = useCallback(() => {
+    setSelectedWorkout(null);
+    setActiveTab('perfil');
+    window.setTimeout(() => {
+      const el = document.getElementById('indique-e-ganhe-section');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 120);
+  }, []);
+
+  const handleOpenSettings = useCallback((tab: SettingsTabId = 'perfil') => {
+    setSettingsInitialTab(tab);
+    setSettingsOpen(true);
+  }, []);
+
+  const handleGoToNotificationsSection = useCallback(() => {
+    setSelectedWorkout(null);
+    setNotificationCenterOpen(false);
+    setSettingsInitialTab('notificacoes');
+    setSettingsOpen(true);
+  }, []);
+
+  const handleNavigateDeepLink = useCallback(
+    (deepLink: string) => {
+      if (!deepLink) return;
+      if (deepLink === 'treinos') {
+        setSelectedWorkout(null);
+        setActiveTab('treinos');
+        return;
+      }
+      if (deepLink === 'evolucao') {
+        setSelectedWorkout(null);
+        setActiveTab('evolucao');
+        return;
+      }
+      if (deepLink === 'perfil#indique-e-ganhe-section') {
+        handleGoToReferralsSection();
+        return;
+      }
+      if (deepLink === 'perfil#amigos-section') {
+        handleGoToFriendsSection();
+        return;
+      }
+      if (deepLink === 'perfil#notificacoes-section') {
+        handleGoToNotificationsSection();
+        return;
+      }
+      if (deepLink.startsWith('rodizio:')) {
+        const targetId = deepLink.slice('rodizio:'.length).trim();
+        setSelectedWorkout(null);
+        if (targetId && rotisseries.some((r) => r.id === targetId)) {
+          setDeepLinkRotisserieId(targetId);
+        }
+        setActiveTab('rodizio');
+      }
+    },
+    [rotisseries, handleGoToReferralsSection, handleGoToNotificationsSection],
+  );
+
+  // Evaluate personalized behavioral notifications (throttled to every 10 min + foreground resume)
+  useEffect(() => {
+    if (!uid || !emailVerified || !profile || !logsLoaded) return;
+    const nowMs = Date.now();
+    if (nowMs - lastNotifEvalMsRef.current < 10 * 60 * 1000) return;
+    lastNotifEvalMsRef.current = nowMs;
+
+    const todayKey = getTodayDateKey();
+    const trainedToday = logs.some((l) => l.dateKey === todayKey);
+    let daysSinceLastWorkout: number | null = null;
+    if (logs.length > 0) {
+      const latestDateKey = logs[0].dateKey;
+      const [y1, m1, d1] = latestDateKey.split('-').map(Number);
+      const [y2, m2, d2] = todayKey.split('-').map(Number);
+      const latestUtc = Date.UTC(y1, (m1 || 1) - 1, d1 || 1);
+      const todayUtc = Date.UTC(y2, (m2 || 1) - 1, d2 || 1);
+      daysSinceLastWorkout = Math.max(0, Math.round((todayUtc - latestUtc) / 86_400_000));
+    }
+
+    const upcomingRodizios = rotisseries
+      .filter(
+        (r) =>
+          ['scheduled', 'confirmed', 'in_progress'].includes(r.status) &&
+          r.confirmedIds.includes(uid),
+      )
+      .slice(0, 6)
+      .map((r) => ({
+        id: r.id,
+        title: r.title,
+        scheduledAtMs: r.scheduledAtMs,
+        status: r.status,
+        checkedIn: r.checkedInIds.includes(uid),
+      }));
+
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo';
+    evaluateBehavioralNotifications({
+      trainedToday,
+      daysSinceLastWorkout,
+      totalWorkouts: logs.length,
+      foguinhoPoints: seasonProgress.seasonWorkouts,
+      streakDays: stats.currentStreakDays,
+      activeSession: effectiveActiveSession
+        ? {
+            status: effectiveActiveSession.status,
+            workoutTitle: effectiveActiveSession.workoutTitle,
+            startedAtMs: effectiveActiveSession.startedAtMs,
+          }
+        : null,
+      upcomingRodizios,
+      timezone: tz,
+    }).catch((err) => {
+      console.error('Notification evaluation skipped:', err);
+    });
+  }, [
+    uid,
+    emailVerified,
+    profile,
+    logsLoaded,
+    logs,
+    rotisseries,
+    seasonProgress.seasonWorkouts,
+    stats.currentStreakDays,
+    effectiveActiveSession,
+    quoteAccessKey,
+  ]);
+
+  // Deliver Browser Push for unread notifications respecting Quiet Hours & deferred delivery
+  useEffect(() => {
+    if (!uid || !notificationSettings) return;
+    const timers: number[] = [];
+    const nowMs = Date.now();
+
+    for (const notif of rodizioNotifications) {
+      if (notif.read) continue;
+      if (notif.deferredUntilMs && notif.deferredUntilMs > nowMs) {
+        const delayMs = notif.deferredUntilMs - nowMs;
+        if (delayMs <= 12 * 60 * 60 * 1000) {
+          const timerId = window.setTimeout(() => {
+            deliverBrowserPushIfAllowed(notif, notificationSettings, handleNavigateDeepLink);
+          }, delayMs + 1000);
+          timers.push(timerId);
+        }
+        continue;
+      }
+      deliverBrowserPushIfAllowed(notif, notificationSettings, handleNavigateDeepLink);
+    }
+
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [uid, rodizioNotifications, notificationSettings, handleNavigateDeepLink]);
+
   if (!authReady) {
     return (
       <div className="min-h-screen bg-[#F6F7F8] dark:bg-[#0B0D11] flex items-center justify-center">
@@ -668,6 +1047,8 @@ function GymAppShell() {
     return (
       <AuthScreen
         unverifiedUser={user && !user.emailVerified ? user : null}
+        hasPendingRodizioInvite={Boolean(pendingInviteToken)}
+        pendingReferralCode={pendingReferralCode}
         onVerificationChecked={async () => {
           if (!auth.currentUser) return;
           await auth.currentUser.reload();
@@ -696,9 +1077,27 @@ function GymAppShell() {
   const showFriendAlertBadge =
     profile.friendRequestAlertsEnabled !== false && pendingIncomingCount > 0;
 
+  const pendingRodizioInvitesCount = rotisseries.filter(
+    (r) =>
+      r.status !== 'completed' &&
+      r.status !== 'cancelled' &&
+      !r.confirmedIds.includes(user.uid) &&
+      r.memberIds.includes(user.uid),
+  ).length;
+  const totalUnreadNotificationsCount = rodizioNotifications.filter((n) => !n.read).length;
+  const unreadRodizioOnlyCount = rodizioNotifications.filter(
+    (n) => !n.read && inferNotificationCategory(n) === 'rodizio',
+  ).length;
+  const rodizioBadgeCount = Math.max(pendingRodizioInvitesCount, unreadRodizioOnlyCount);
+
   const navItems: { id: AppTab; label: string; icon: typeof Dumbbell; badge?: number }[] = [
     { id: 'treinos', label: 'Treinos', icon: Dumbbell },
-    { id: 'rodizio', label: 'Rodízio', icon: Flame },
+    {
+      id: 'rodizio',
+      label: 'Rodízio',
+      icon: Flame,
+      badge: rodizioBadgeCount > 0 ? rodizioBadgeCount : undefined,
+    },
     { id: 'evolucao', label: 'Evolução', icon: TrendingUp },
     { id: 'personal', label: 'Personal IA', icon: Bot },
     {
@@ -719,6 +1118,17 @@ function GymAppShell() {
 
   return (
     <div className="min-h-screen bg-[#F6F7F8] dark:bg-[#0B0D11] text-[#111317] dark:text-zinc-100 flex flex-col transition-colors">
+      {/* Tier 2 Google Maps Demo Key Quota-Exhaustion Sticky Banner */}
+      {mapsQuotaExceeded && (
+        <div role="alert" className="sticky top-0 z-50 flex items-center justify-between gap-4 bg-amber-50 border-b border-amber-300 px-4 py-3 text-sm text-amber-950">
+          <span>
+            <strong>Google Maps daily demo limit reached.</strong> To continue using interactive maps, create your own API key in Google Cloud Console and update <code className="px-1 py-0.5 bg-amber-100 rounded">VITE_GOOGLE_MAPS_API_KEY</code> in AI Studio Secrets.
+          </span>
+          <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener noreferrer" className="shrink-0 font-medium underline hover:no-underline">
+            Get API Key &rarr;
+          </a>
+        </div>
+      )}
       {/* Desktop 3-Zone Top Bar Contract (visible on lg+ screens) */}
       <header className="hidden lg:block sticky top-0 z-40 bg-white/95 dark:bg-[#14171E]/95 backdrop-blur-md border-b border-zinc-200/80 dark:border-zinc-800">
         <div className="max-w-7xl mx-auto px-8 h-16 flex items-center justify-between gap-8">
@@ -761,7 +1171,20 @@ function GymAppShell() {
             })}
           </nav>
 
-          <div className="shrink-0">
+          <div className="shrink-0 flex items-center gap-2.5">
+            <button
+              type="button"
+              aria-label="Abrir central de notificações"
+              onClick={() => setNotificationCenterOpen(true)}
+              className="relative w-10 h-10 rounded-xl bg-zinc-100 dark:bg-[#1B1F29] hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700/80 text-zinc-700 dark:text-zinc-200 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <Bell className="w-4.5 h-4.5" />
+              {totalUnreadNotificationsCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D94618] text-white font-mono text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {totalUnreadNotificationsCount > 9 ? '9+' : totalUnreadNotificationsCount}
+                </span>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -791,7 +1214,7 @@ function GymAppShell() {
       </header>
 
       {/* Mobile Compact Sticky Top Bar (52px) */}
-      <header className="lg:hidden sticky top-0 z-40 h-[52px] px-4 bg-white/95 dark:bg-[#14171E]/95 backdrop-blur-md border-b border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between">
+      <header className="lg:hidden sticky top-0 z-40 h-[52px] px-4 bg-white/95 dark:bg-[#14171E]/95 backdrop-blur-md border-b border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => {
@@ -808,29 +1231,44 @@ function GymAppShell() {
         <span className="text-sm font-semibold text-[#111317] dark:text-zinc-100 truncate">
           {selectedWorkout ? `Treino ${selectedWorkout.code}` : pageTitles[activeTab]}
         </span>
-        <button
-          type="button"
-          aria-label="Abrir perfil"
-          onClick={() => {
-            setSelectedWorkout(null);
-            setActiveTab('perfil');
-          }}
-          className="relative w-9 h-9 rounded-full bg-[#111317] dark:bg-[#1B1F29] dark:border dark:border-zinc-700 text-white text-xs font-display font-bold flex items-center justify-center overflow-hidden cursor-pointer shrink-0"
-        >
-          {effectiveAvatarUrl ? (
-            <img
-              src={effectiveAvatarUrl}
-              alt={profile.displayName}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            (profile.displayName || 'A')[0]?.toUpperCase()
-          )}
-          {showFriendAlertBadge && (
-            <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#D94618] ring-2 ring-white dark:ring-[#14171E]" />
-          )}
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            aria-label="Abrir central de notificações"
+            onClick={() => setNotificationCenterOpen(true)}
+            className="relative w-9 h-9 rounded-full bg-zinc-100 dark:bg-[#1B1F29] border border-zinc-200/80 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer"
+          >
+            <Bell className="w-4 h-4" />
+            {totalUnreadNotificationsCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#D94618] text-white font-mono text-[9px] font-bold flex items-center justify-center tabular-nums">
+                {totalUnreadNotificationsCount > 9 ? '9+' : totalUnreadNotificationsCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            aria-label="Abrir perfil"
+            onClick={() => {
+              setSelectedWorkout(null);
+              setActiveTab('perfil');
+            }}
+            className="relative w-9 h-9 rounded-full bg-[#111317] dark:bg-[#1B1F29] dark:border dark:border-zinc-700 text-white text-xs font-display font-bold flex items-center justify-center overflow-hidden cursor-pointer shrink-0"
+          >
+            {effectiveAvatarUrl ? (
+              <img
+                src={effectiveAvatarUrl}
+                alt={profile.displayName}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              (profile.displayName || 'A')[0]?.toUpperCase()
+            )}
+            {showFriendAlertBadge && (
+              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#D94618] ring-2 ring-white dark:ring-[#14171E]" />
+            )}
+          </button>
+        </div>
       </header>
 
       {/* Toast Notification */}
@@ -849,14 +1287,20 @@ function GymAppShell() {
             activeSession={effectiveActiveSession}
             onClose={() => setSelectedWorkout(null)}
             onWorkoutLogged={(result) => {
-              const nextSeason = computeSeasonProgress(workouts, logs, {
-                logId: result.logId,
-                workoutId: result.workout.id,
-                workoutCode: result.workout.code,
-                dateKey: result.dateKey,
-                totalVolumeKg: result.totalVolumeKg,
-                countsForFoguinho: result.countsForFoguinho,
-              });
+              const nextSeason = computeSeasonProgress(
+                workouts,
+                logs,
+                {
+                  logId: result.logId,
+                  workoutId: result.workout.id,
+                  workoutCode: result.workout.code,
+                  dateKey: result.dateKey,
+                  totalVolumeKg: result.totalVolumeKg,
+                  countsForFoguinho: result.countsForFoguinho,
+                },
+                rotisserieRewards,
+                referralRewards,
+              );
               const isGrandCelebration =
                 result.countsForFoguinho &&
                 (nextSeason.justCompletedCycle ||
@@ -874,6 +1318,45 @@ function GymAppShell() {
                 startedDateKey: result.startedDateKey,
                 seasonProgress: nextSeason,
                 isGrandCelebration,
+              });
+
+              // Fire personalized Foguinho/achievement/PR + friend activity notifications
+              const sameWorkoutLogs = logs.filter((l) => l.workoutId === result.workout.id);
+              const prevBestVolume = sameWorkoutLogs.reduce(
+                (max, l) => Math.max(max, l.totalVolumeKg || 0),
+                0,
+              );
+              const isPersonalRecord =
+                sameWorkoutLogs.length > 0 && result.totalVolumeKg > prevBestVolume;
+              let returnedAfterAbsence = false;
+              if (logs.length > 0) {
+                const [y1, m1, d1] = logs[0].dateKey.split('-').map(Number);
+                const [y2, m2, d2] = result.dateKey.split('-').map(Number);
+                const diffDays = Math.round(
+                  (Date.UTC(y2, (m2 || 1) - 1, d2 || 1) - Date.UTC(y1, (m1 || 1) - 1, d1 || 1)) /
+                    86_400_000,
+                );
+                returnedAfterAbsence = diffDays >= 2;
+              }
+              const newAchievementTitle = nextSeason.justHitMilestone
+                ? `Marco de ${nextSeason.seasonWorkouts} treinos na temporada`
+                : nextSeason.justCompletedCycle
+                  ? `Ciclo completo da ficha`
+                  : '';
+
+              triggerWorkoutCompletedNotifications({
+                workoutTitle: `${result.workout.code} — ${result.workout.title}`,
+                countsForFoguinho: result.countsForFoguinho,
+                foguinhoPoints: nextSeason.seasonWorkouts,
+                streakDays: stats.currentStreakDays + (result.countsForFoguinho ? 1 : 0),
+                leveledUp: nextSeason.leveledUp,
+                levelName: nextSeason.currentLevel.name,
+                newAchievementTitle,
+                isPersonalRecord,
+                returnedAfterAbsence,
+                friendIds: acceptedFriendIds,
+              }).catch((err) => {
+                console.error('Workout notification trigger failed:', err);
               });
             }}
             onEditInPersonal={(wId) => {
@@ -912,10 +1395,24 @@ function GymAppShell() {
             togglingVisibility={togglingVisibility}
             acceptedFriendIds={acceptedFriendIds}
             friendProfiles={friendProfiles}
+            rotisseries={rotisseries}
+            rotisserieRewards={rotisserieRewards}
+            notifications={rodizioNotifications}
+            pendingInviteToken={pendingInviteToken}
+            onClearPendingInvite={handleClearPendingInvite}
+            onMarkNotificationRead={(id) => markNotificationAsRead(user.uid, id)}
+            onMarkAllNotificationsRead={() =>
+              markAllNotificationsAsRead(user.uid, rodizioNotifications)
+            }
             onToggleRankingVisibility={handleToggleRankingVisibility}
             onSelectWorkout={handleRequestOpenWorkout}
             onGoToWorkouts={() => setActiveTab('treinos')}
             onGoToFriends={handleGoToFriendsSection}
+            referralPointsCount={referralPointsCount}
+            onGoToReferrals={handleGoToReferralsSection}
+            onOpenNotificationCenter={() => setNotificationCenterOpen(true)}
+            externalSelectedRotisserieId={deepLinkRotisserieId}
+            onClearExternalRotisserie={() => setDeepLinkRotisserieId(null)}
           />
         ) : activeTab === 'evolucao' ? (
           <ProgressTab
@@ -946,16 +1443,15 @@ function GymAppShell() {
             user={user}
             profile={profile}
             avatarUrl={effectiveAvatarUrl}
-            hasCustomAvatar={Boolean(customAvatarUrl)}
             latestMetric={latestMetric}
             stats={stats}
             logs={logs}
             seasonProgress={seasonProgress}
             myRankPosition={myRankPosition}
-            themePreference={themePreference}
-            isDark={isDark}
-            onChangeTheme={setThemePreference}
             myFriendCode={myFriendCode}
+            myReferralCode={myReferralCode}
+            referrals={referrals}
+            referralRewards={referralRewards}
             acceptsFriendRequests={acceptsFriendRequests}
             togglingAcceptsRequests={togglingAcceptsRequests}
             friendships={friendships}
@@ -968,6 +1464,7 @@ function GymAppShell() {
             onRemoveFriendship={handleRemoveFriendship}
             onRefreshFriends={refreshFriendProfiles}
             onGoToRodizio={() => setActiveTab('rodizio')}
+            onOpenSettings={handleOpenSettings}
           />
         )}
       </main>
@@ -1026,6 +1523,55 @@ function GymAppShell() {
           }}
         />
       )}
+
+      {/* Unified Personalized Notification Center Modal */}
+      <NotificationCenterModal
+        open={notificationCenterOpen}
+        onClose={() => setNotificationCenterOpen(false)}
+        notifications={rodizioNotifications}
+        settings={notificationSettings}
+        onMarkIdsRead={async (ids) => {
+          await Promise.all(ids.map((id) => markNotificationAsRead(user.uid, id)));
+        }}
+        onMarkAllRead={() => markAllNotificationsAsRead(user.uid, rodizioNotifications)}
+        onNavigateDeepLink={handleNavigateDeepLink}
+        onOpenSettings={handleGoToNotificationsSection}
+      />
+
+      {/* Unified Tabbed Settings Modal */}
+      <SettingsModal
+        open={settingsOpen}
+        initialTab={settingsInitialTab}
+        onClose={() => setSettingsOpen(false)}
+        user={user}
+        profile={profile}
+        avatarUrl={effectiveAvatarUrl}
+        hasCustomAvatar={Boolean(customAvatarUrl)}
+        themePreference={themePreference}
+        isDark={isDark}
+        onChangeTheme={setThemePreference}
+        isPublicInRanking={isPublicInRanking}
+        togglingVisibility={togglingVisibility}
+        onToggleRankingVisibility={handleToggleRankingVisibility}
+        acceptsFriendRequests={acceptsFriendRequests}
+        togglingAcceptsRequests={togglingAcceptsRequests}
+        onToggleAcceptsRequests={handleToggleAcceptsRequests}
+        notificationSettings={notificationSettings}
+        onOpenNotificationCenter={() => setNotificationCenterOpen(true)}
+        myFriendCode={myFriendCode}
+        myReferralCode={myReferralCode}
+        validReferralsCount={referrals.filter((r) => r.status === 'completed').length}
+        referralPointsCount={referralPointsCount}
+        stats={stats}
+        seasonProgress={seasonProgress}
+        unlockedMedalsCount={achievements.unlockedMedalsCount}
+        totalMedalsCount={achievements.medals.length}
+        onGoToPersonal={() => {
+          setSelectedWorkout(null);
+          setActiveTab('personal');
+        }}
+        onNotify={showToast}
+      />
     </div>
   );
 }

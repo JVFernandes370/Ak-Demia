@@ -14,19 +14,21 @@ import {
   Lock,
   Medal,
   Pencil,
+  Settings,
   Shield,
   Target,
-  Trash2,
   Trophy,
   Zap,
 } from 'lucide-react';
-import type { ThemePreference } from '../lib/theme';
 import {
   type AthleteProfile,
   type BodyMetric,
   type Friendship,
+  type ReferralRecord,
+  type ReferralReward,
   type SeasonLeaderboardEntry,
   type SeasonProgressInfo,
+  type SettingsTabId,
   type UserProfile,
   type WorkoutLog,
 } from '../types/gym';
@@ -34,28 +36,26 @@ import {
   computeAthleteAchievements,
   formatDateKeyBr,
   getTodayDateKey,
-  removeUserAvatar,
   saveUserAvatar,
   type MedalIconKey,
   type TrainingStats,
 } from '../lib/gymService';
 import { FriendsSection } from './FriendsSection';
-import { EditProfileModal } from './EditProfileModal';
+import { ReferralSection } from './ReferralSection';
 
 interface ProfileTabProps {
   user: User;
   profile: UserProfile;
   avatarUrl: string | null;
-  hasCustomAvatar: boolean;
   latestMetric: BodyMetric | null;
   stats: TrainingStats;
   logs: WorkoutLog[];
   seasonProgress: SeasonProgressInfo;
   myRankPosition: number | null;
-  themePreference: ThemePreference;
-  isDark: boolean;
-  onChangeTheme: (pref: ThemePreference) => void;
   myFriendCode: string;
+  myReferralCode: string;
+  referrals: ReferralRecord[];
+  referralRewards: ReferralReward[];
   acceptsFriendRequests: boolean;
   togglingAcceptsRequests: boolean;
   friendships: Friendship[];
@@ -68,6 +68,7 @@ interface ProfileTabProps {
   onRemoveFriendship: (friendshipId: string, label: string) => Promise<void>;
   onRefreshFriends: () => Promise<void>;
   onGoToRodizio: () => void;
+  onOpenSettings: (tab?: SettingsTabId) => void;
 }
 
 const MONTH_NAMES_PT = [
@@ -155,16 +156,15 @@ export function ProfileTab({
   user,
   profile,
   avatarUrl,
-  hasCustomAvatar,
   latestMetric,
   stats,
   logs,
   seasonProgress,
   myRankPosition,
-  themePreference,
-  isDark,
-  onChangeTheme,
   myFriendCode,
+  myReferralCode,
+  referrals,
+  referralRewards,
   acceptsFriendRequests,
   togglingAcceptsRequests,
   friendships,
@@ -177,10 +177,9 @@ export function ProfileTab({
   onRemoveFriendship,
   onRefreshFriends,
   onGoToRodizio,
+  onOpenSettings,
 }: ProfileTabProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
 
@@ -325,23 +324,6 @@ export function ProfileTab({
     }
   };
 
-  const handleRemovePhoto = async () => {
-    setPhotoError(null);
-    setUploadingPhoto(true);
-    try {
-      await removeUserAvatar(user.uid);
-    } catch {
-      setPhotoError('Não foi possível remover a foto agora.');
-    } finally {
-      setUploadingPhoto(false);
-    }
-  };
-
-  const handleProfileSaved = () => {
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 3200);
-  };
-
   return (
     <div className="max-w-5xl mx-auto space-y-5 lg:space-y-6">
       {/* Personalized Athlete Achievement Banner */}
@@ -403,50 +385,34 @@ export function ProfileTab({
                 {achievements.athleteClass.tierName} · {achievements.athleteClass.title}
                 {myRankPosition ? ` · #${myRankPosition} no ranking` : ''}
               </p>
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-white truncate mt-0.5">
-                {profile.displayName}
-              </h1>
+              <div className="flex items-center gap-2 mt-0.5 min-w-0">
+                <h1 className="font-display text-xl sm:text-2xl font-bold text-white truncate">
+                  {profile.displayName}
+                </h1>
+                <button
+                  type="button"
+                  aria-label="Editar perfil"
+                  title="Editar perfil"
+                  onClick={() => onOpenSettings('perfil')}
+                  className="min-w-[44px] min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 text-zinc-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setEditModalOpen(true)}
+              onClick={() => onOpenSettings('perfil')}
               className="min-h-[44px] px-4 rounded-xl bg-[#D94618] hover:bg-[#BF3B12] text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shadow-xs"
             >
-              <Pencil className="w-3.5 h-3.5" />
-              Editar perfil
+              <Settings className="w-4 h-4" />
+              Configurações
             </button>
-            <button
-              type="button"
-              disabled={uploadingPhoto}
-              onClick={() => fileInputRef.current?.click()}
-              className="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
-            >
-              <Camera className="w-4 h-4" />
-              {uploadingPhoto ? 'Salvando foto...' : avatarUrl ? 'Trocar foto' : 'Adicionar foto'}
-            </button>
-            {hasCustomAvatar && (
-              <button
-                type="button"
-                disabled={uploadingPhoto}
-                onClick={handleRemovePhoto}
-                className="min-h-[44px] px-3.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-200 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Remover
-              </button>
-            )}
           </div>
         </div>
-
-        {savedNotice && (
-          <p className="relative mt-4 text-xs text-teal-200 bg-teal-500/15 border border-teal-400/30 rounded-xl px-4 py-2.5 inline-flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            Perfil atualizado com sucesso.
-          </p>
-        )}
 
         {photoError && (
           <p className="relative mt-4 text-xs text-red-200 bg-red-500/15 border border-red-400/30 rounded-xl px-4 py-2.5">
@@ -568,6 +534,14 @@ export function ProfileTab({
           </div>
         </div>
       </section>
+
+      {/* Indique e Ganhe — Referral & Foguinho Rewards Section */}
+      <ReferralSection
+        referralCode={myReferralCode}
+        userDisplayName={profile.displayName || 'Atleta'}
+        referrals={referrals}
+        rewards={referralRewards}
+      />
 
       {/* Friends & Training Partners Section */}
       <FriendsSection
@@ -841,18 +815,6 @@ export function ProfileTab({
           )}
         </section>
       </div>
-
-      {/* Edit Profile Modal (Dados cadastrais · Avisos · Aparência · Conta e acesso) */}
-      <EditProfileModal
-        open={editModalOpen}
-        user={user}
-        profile={profile}
-        themePreference={themePreference}
-        isDark={isDark}
-        onChangeTheme={onChangeTheme}
-        onClose={() => setEditModalOpen(false)}
-        onSaved={handleProfileSaved}
-      />
     </div>
   );
 }

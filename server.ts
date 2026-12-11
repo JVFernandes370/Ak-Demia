@@ -4,6 +4,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { handleGenerateWorkoutRequest } from './server/workoutGenerator.ts';
 import { handleGenerateNutritionRequest } from './server/nutritionGenerator.ts';
+import { handleRodizioRequest } from './server/rodizioEngine.ts';
+import { handleReferralRequest } from './server/referralEngine.ts';
+import { handleNotificationRequest } from './server/notificationEngine.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,10 +43,61 @@ async function startServer() {
     }
   });
 
+  app.post('/api/rodizio/:action', async (req, res) => {
+    try {
+      const result = await handleRodizioRequest(
+        req.params.action,
+        req.headers.authorization,
+        req.body,
+      );
+      return res.status(result.status).json(result.body);
+    } catch (err) {
+      console.error('Unhandled /api/rodizio error:', err);
+      return res.status(500).json({
+        error: 'Erro interno ao processar o Rodízio. Tente novamente em instantes.',
+      });
+    }
+  });
+
+  app.post('/api/referrals/:action', async (req, res) => {
+    try {
+      const forwardedFor = req.headers['x-forwarded-for'];
+      const clientIp = Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor || req.ip;
+      const result = await handleReferralRequest(
+        req.params.action,
+        req.headers.authorization,
+        req.body,
+        clientIp,
+      );
+      return res.status(result.status).json(result.body);
+    } catch (err) {
+      console.error('Unhandled /api/referrals error:', err);
+      return res.status(500).json({
+        error: 'Erro interno ao processar a indicação. Tente novamente em instantes.',
+      });
+    }
+  });
+
+  app.post('/api/notifications/:action', async (req, res) => {
+    try {
+      const result = await handleNotificationRequest(
+        req.params.action,
+        req.headers.authorization,
+        req.body && typeof req.body === 'object' ? req.body : {},
+      );
+      return res.status(result.status).json(result.body);
+    } catch (err) {
+      console.error('Unhandled /api/notifications error:', err);
+      return res.status(500).json({
+        error: 'Erro interno ao processar notificações. Tente novamente em instantes.',
+      });
+    }
+  });
+
   app.use('/api', (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     console.error('API middleware error:', err);
     return res.status(400).json({
-      error: 'Requisição inválida ao servidor do Personal IA.',
+      error: 'Requisição inválida ao servidor do ForjaFit.',
     });
   });
 

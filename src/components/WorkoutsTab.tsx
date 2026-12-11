@@ -16,7 +16,6 @@ import { getCoverImage } from '../data/starterProgram';
 import { pickNextGymQuote, type GymQuote } from '../data/gymQuotes';
 import {
   DIFFICULTY_LABELS,
-  GOAL_LABELS,
   type ActiveWorkoutSession,
   type SeasonProgressInfo,
   type UserProfile,
@@ -116,10 +115,7 @@ export function WorkoutsTab({
       <section aria-label="Resumo de treinos">
         <div className="flex items-center justify-between gap-3 mb-4 lg:mb-5">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">
-              Objetivo · {GOAL_LABELS[profile.goal]}
-            </p>
-            <h1 className="font-display text-2xl lg:text-3xl font-semibold text-[#111317] dark:text-zinc-100 tracking-tight mt-0.5 truncate">
+            <h1 className="font-display text-2xl lg:text-3xl font-semibold text-[#111317] dark:text-zinc-100 tracking-tight truncate">
               Olá, {firstName}
             </h1>
           </div>
@@ -339,19 +335,32 @@ export function WorkoutsTab({
         </div>
       </section>
 
-      {/* Dynamic Access Message — Placed between KPI strip and Weekly Calendar */}
+      {/* Dynamic Access Message — Highlighted Motivational Spotlight */}
       <section
         aria-label="Mensagem do acesso"
-        className="bg-white dark:bg-[#14171E] rounded-2xl border border-zinc-200/90 dark:border-zinc-800 px-4 py-3.5 lg:px-5 lg:py-4 flex items-center justify-between gap-4"
+        className="relative overflow-hidden rounded-3xl bg-[#111317] dark:bg-[#14171E] border border-[#D94618]/35 text-white px-5 py-5 sm:px-6 sm:py-6 flex items-center justify-between gap-4 shadow-md"
       >
-        <div className="min-w-0 flex-1">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-16 -right-12 w-56 h-56 rounded-full bg-[#D94618]/25 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-4 bottom-4 w-1 rounded-r-full bg-gradient-to-b from-[#F59E0B] to-[#D94618]"
+        />
+
+        <div className="relative min-w-0 flex-1 pl-2">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F59E0B] mb-2">
+            <Flame className="w-3.5 h-3.5 text-[#D94618] fill-[#F59E0B]" />
+            <span>Motivação do dia</span>
+          </div>
           <p
-            className="font-display text-sm sm:text-base lg:text-[17px] font-medium text-[#111317] dark:text-zinc-100 leading-snug"
+            className="font-display text-base sm:text-lg lg:text-xl font-semibold text-white leading-snug tracking-tight"
             style={{ textWrap: 'balance' }}
           >
             “{quote.text}”
           </p>
-          <p className="text-[11px] lg:text-xs text-zinc-500 dark:text-zinc-400 mt-1.5">
+          <p className="text-xs sm:text-[13px] text-zinc-300 mt-2">
             {quote.footnote}
           </p>
         </div>
@@ -361,7 +370,7 @@ export function WorkoutsTab({
           onClick={handleSwapQuote}
           aria-label="Trocar frase"
           title="Outra frase"
-          className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 dark:bg-[#1B1F29] hover:bg-zinc-200 dark:hover:bg-zinc-800 active:scale-[0.97] text-zinc-700 dark:text-zinc-200 hover:text-[#111317] dark:hover:text-white flex items-center justify-center shrink-0 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94618]"
+          className="relative min-w-[46px] min-h-[46px] rounded-2xl bg-white/10 hover:bg-[#D94618] active:scale-[0.97] border border-white/15 hover:border-[#D94618] text-white flex items-center justify-center shrink-0 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]"
         >
           <Shuffle className="w-4 h-4" />
         </button>

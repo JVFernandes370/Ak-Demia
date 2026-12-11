@@ -21,6 +21,21 @@
   status = 200
 
 [[redirects]]
+  from = "/api/rodizio/*"
+  to = "/.netlify/functions/rodizio-api/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/api/referrals/*"
+  to = "/.netlify/functions/referrals-api/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/api/notifications/*"
+  to = "/.netlify/functions/notifications-api/:splat"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

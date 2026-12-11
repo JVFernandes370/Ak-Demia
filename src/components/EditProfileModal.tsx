@@ -36,6 +36,7 @@ interface EditProfileModalProps {
   onChangeTheme: (pref: ThemePreference) => void;
   onClose: () => void;
   onSaved: () => void;
+  onOpenAdvancedNotifications?: () => void;
 }
 
 function getMaxBirthDate(): string {
@@ -56,6 +57,7 @@ export function EditProfileModal({
   onChangeTheme,
   onClose,
   onSaved,
+  onOpenAdvancedNotifications,
 }: EditProfileModalProps) {
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [birthDate, setBirthDate] = useState(profile.birthDate || '');
@@ -411,6 +413,16 @@ export function EditProfileModal({
                   </div>
                 )}
               </div>
+
+              {onOpenAdvancedNotifications && (
+                <button
+                  type="button"
+                  onClick={onOpenAdvancedNotifications}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#D94618]/10 hover:bg-[#D94618]/15 border border-[#D94618]/25 text-xs font-semibold text-[#D94618] transition-colors cursor-pointer text-center"
+                >
+                  Personalizar personalidade (irônico/motivacional), horário silencioso e frases →
+                </button>
+              )}
             </div>
           </section>
 
